@@ -3,509 +3,776 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F3F4F6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Job Calc">
 <title>Job calculator</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#E4E7E3; --surface:#F6F7F4; --ink:#1B2220; --muted:#5A6460; --line:#C7CDC8;
-  --accent:#2459A6; --good:#2C7148; --good-soft:#D8EBDF; --amber:#9A6412; --amber-soft:#F1E3C8;
-  --warn:#B42318; --haz1:#E0A02A; --haz2:#1B2220;
-  box-sizing:border-box;
-  padding-top:env(safe-area-inset-top,0px);
-  padding-bottom:env(safe-area-inset-bottom,0px);
-}
-@media (prefers-color-scheme:dark){
-  :root:not([data-theme="light"]){
-    --bg:#131715; --surface:#1D2320; --ink:#EDF0EB; --muted:#A0AAA5; --line:#333B37;
-    --accent:#78AEEB; --good:#63C18A; --good-soft:#1C3325; --amber:#E3A843; --amber-soft:#3A2F1C;
-    --warn:#F2776B; --haz1:#E3A843; --haz2:#131715;
-  }
-}
-:root[data-theme="dark"]{
-  --bg:#131715; --surface:#1D2320; --ink:#EDF0EB; --muted:#A0AAA5; --line:#333B37;
-  --accent:#78AEEB; --good:#63C18A; --good-soft:#1C3325; --amber:#E3A843; --amber-soft:#3A2F1C;
-  --warn:#F2776B; --haz1:#E3A843; --haz2:#131715;
+  --bg:#F3F4F6; --card:#FFFFFF; --ink:#0E1726; --muted:#4E5869; --line:#E8EBEF; --key:#EEF0F3;
+  --acc:#1F4FD8; --acc-d:#163A9E; --acc-soft:#E1E9FF;
+  --navy:#0D2B4A; --bp:#BFD7F5; --bp2:#9FB8D6; --yel:#FFC93C;
+  --good:#0B6B3A; --good-soft:#DDF5E7; --warn:#B42318;
+  --sh:0 1px 2px rgba(14,23,38,.08);
+  color-scheme:light;
 }
 *,*::before,*::after{box-sizing:border-box}
-html{scroll-padding-top:env(safe-area-inset-top,0px);background:var(--bg)}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 Barlow,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
-button,input,select,textarea{font:inherit;color:inherit}
-button{cursor:pointer}
-:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.wrap{max-width:480px;margin:0 auto;padding:18px 16px 110px}
-.cond{font-family:"Barlow Condensed","Arial Narrow",Barlow,sans-serif}
-.top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
-.top h1{margin:0;font:700 40px/0.95 "Barlow Condensed","Arial Narrow",sans-serif}
-.lede{margin:4px 0 16px;color:var(--muted)}
-h2{font:600 22px/1.1 "Barlow Condensed",sans-serif;margin:22px 0 8px}
-.panel{background:var(--surface);border-radius:10px;padding:14px}
-.muted{color:var(--muted)}
-.btn{border:0;border-radius:10px;padding:14px 12px;font-weight:600;font-size:17px;background:var(--ink);color:var(--surface)}
-.btn.alt{background:var(--surface);color:var(--ink);border:1.5px solid var(--ink)}
-.btn-sm{border:1.5px solid var(--line);background:none;border-radius:8px;padding:7px 12px;font-size:15px;font-weight:500}
-.link{background:none;border:0;padding:4px;color:var(--muted);text-decoration:underline;font-size:14px}
-.field{display:block;margin-bottom:12px}
-.field>span{display:block;font-size:14px;color:var(--muted);margin-bottom:4px}
-.field input,.field select,.field textarea,.inp{width:100%;padding:11px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);font-size:17px}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{border:1.5px solid var(--line);background:none;border-radius:999px;padding:7px 13px;font-size:15px}
-.chip[aria-pressed="true"]{border-color:var(--ink);background:var(--ink);color:var(--surface)}
-.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1.5px solid var(--ink);border-radius:8px;overflow:hidden}
-.seg button{border:0;background:none;padding:10px 6px;font-weight:600}
-.seg button[aria-pressed="true"]{background:var(--ink);color:var(--surface)}
-.dock{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px))}
-.dock-in{max-width:480px;margin:0 auto;display:grid;gap:10px}
-dialog{border:0;border-radius:14px;padding:0;width:min(440px,calc(100% - 24px));background:var(--surface);color:var(--ink);max-height:calc(100% - 40px)}
-dialog::backdrop{background:rgba(10,14,12,.55)}
-.dlg{padding:18px}
-.dlg h3{margin:0 0 14px;font:600 26px/1.1 "Barlow Condensed",sans-serif}
-.dlg-actions{display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:8px}
-.toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--surface);padding:10px 16px;border-radius:8px;font-weight:500;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:5}
-.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-.box{flex:0 0 24px;width:24px;height:24px;border:2px solid var(--muted);border-radius:6px;display:grid;place-items:center}
-.box svg{width:16px;height:16px;opacity:0}
-[aria-checked="true"] .box,[aria-pressed="true"] > .box{background:var(--good);border-color:var(--good)}
-[aria-checked="true"] .box svg,[aria-pressed="true"] > .box svg{opacity:1}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
-
-.tabs{margin-bottom:14px}
-.fi{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.unit{position:relative}
-.unit input{padding-right:40px}
-.unit::after{content:attr(data-u);position:absolute;right:11px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:15px;pointer-events:none}
-.out{background:var(--ink);color:var(--surface);border-radius:12px;padding:16px;margin:8px 0 12px}
-.out .main{font:700 60px/0.95 "Barlow Condensed",sans-serif;margin:0}
-.out .main small{font-size:24px;font-weight:600;opacity:.75;margin-left:6px}
-.out .lbl{margin:2px 0 12px;opacity:.85;font-size:15px}
-.out dl{display:grid;grid-template-columns:1fr auto;gap:7px 12px;margin:0;border-top:1px solid rgba(128,128,128,.4);padding-top:10px}
-.out dt{opacity:.85}
-.out dd{margin:0;font:600 20px/1.2 "Barlow Condensed",sans-serif;text-align:right}
-.out dd small{font-family:Barlow,sans-serif;font-size:13px;font-weight:400;opacity:.75;margin-left:4px}
-.out .cut{margin:0 0 12px;padding:10px 12px;border-radius:8px;background:rgba(128,128,128,.18);font:600 20px/1.25 "Barlow Condensed",sans-serif}
-.out .cut span{display:block;font:400 13px/1.3 Barlow,sans-serif;opacity:.8}
-.note{font-size:14px;color:var(--muted);margin:0 0 10px}
-.pane[hidden],.hide,[hidden]{display:none!important}
-.mode{margin-bottom:14px}
-.wrap{padding-bottom:40px}
-.grp{font:600 18px/1.1 "Barlow Condensed",sans-serif;margin:16px 0 8px}
-details{background:var(--surface);border-radius:10px;padding:12px 14px;margin:12px 0}
-details summary{cursor:pointer;font-weight:600}
-details[open] summary{margin-bottom:12px}
-.auto{font-size:13px;color:var(--muted);margin:-8px 0 12px}
-select.inp{appearance:auto}
-.imp{background:var(--surface);border-radius:10px;padding:12px 14px;margin-bottom:14px;border:1.5px dashed var(--muted)}
-.imp p{margin:0 0 10px;font-size:15px}
-.imp .btn{width:100%;font-size:16px;padding:12px}
-.imp .st{margin:10px 0 0;font-size:14px;color:var(--muted)}
-.imp .st.err{color:var(--warn)}
-.imp .st.ok{color:var(--good)}
-.imp ul{margin:6px 0 0;padding-left:18px;font-size:14px}
-.stop{margin-top:8px}
-.copy{width:100%;margin:0 0 12px}
-.out .cost{margin:12px 0 0;padding-top:10px;border-top:1px solid rgba(128,128,128,.4);display:flex;justify-content:space-between;align-items:baseline;gap:12px}
-.out .cost b{font:700 32px/1 "Barlow Condensed",sans-serif}
-.out .cost span{opacity:.85;font-size:15px}
-
+html{background:var(--bg);-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.4 Manrope,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+a{color:var(--acc);-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.mono{font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace}
 .vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0)}
-.filebtn{display:block;text-align:center;width:100%;font-size:16px;padding:12px;cursor:pointer}
-.filebtn.off{opacity:.45;pointer-events:none}
-#impFile:focus-visible + .filebtn{outline:3px solid var(--accent);outline-offset:2px}
+#app{max-width:480px;margin:0 auto;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+.scr{flex:1;display:flex;flex-direction:column;gap:16px;padding:calc(18px + env(safe-area-inset-top,0px)) 20px calc(24px + env(safe-area-inset-bottom,0px))}
+.grow{flex:1}
 
+/* header */
+.hdr{display:flex;align-items:center;gap:12px;min-height:48px}
+.hdr h1{margin:0;flex:1;font-size:36px;font-weight:800;letter-spacing:-.02em}
+.ttl{flex:1;min-width:0}
+.ttl b{display:block;font-size:21px;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ttl span{display:block;font-size:15px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{flex:none;width:48px;height:48px;border-radius:24px;border:0;background:var(--card);color:var(--ink);display:grid;place-items:center;box-shadow:var(--sh)}
+.pill{flex:none;height:44px;border-radius:22px;border:0;background:var(--card);color:var(--ink);padding:0 16px;font-size:16px;font-weight:800;display:inline-flex;align-items:center;gap:8px;box-shadow:var(--sh);text-decoration:none}
+.pill.mono{font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:17px}
+.pill.soft{background:var(--acc-soft);color:var(--acc-d);box-shadow:none}
+
+/* blueprint surface */
+.bp{background-color:var(--navy);background-image:linear-gradient(rgba(191,215,245,.09) 1px,transparent 1px),linear-gradient(90deg,rgba(191,215,245,.09) 1px,transparent 1px);background-size:20px 20px;color:#fff}
+
+/* home */
+.newjob{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:116px;border-radius:24px;padding:0 22px;text-decoration:none}
+.newjob b{display:block;font-size:26px;font-weight:800}
+.newjob span span{display:block;font-size:16px;font-weight:600;color:var(--bp)}
+.plus{flex:none;width:60px;height:60px;border-radius:20px;background:var(--yel);display:grid;place-items:center}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.g2.tight{gap:8px}
+.tile{min-height:104px;border-radius:20px;border:0;background:var(--card);box-shadow:var(--sh);padding:16px 18px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:10px;text-align:left;text-decoration:none;color:var(--ink);font-size:19px;font-weight:800}
+.drop{width:100%;min-height:72px;border-radius:20px;border:2px dashed #C3C9D3;background:transparent;display:flex;align-items:center;gap:14px;padding:12px 18px;text-align:left}
+.drop svg{flex:none}
+.drop b{display:block;font-size:18px;font-weight:800}
+.drop span span{display:block;font-size:15px;font-weight:600;color:var(--muted)}
+.drop .err{color:var(--warn)!important}.drop .ok{color:var(--good)!important}
+.drop[aria-disabled=true]{pointer-events:none;opacity:.7}
+.lbl{font-size:15px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:4px 0 -6px 2px}
+.hint{margin:-6px 2px 0;font-size:15px;font-weight:600;color:var(--muted)}
+.card{background:var(--card);border-radius:22px;box-shadow:var(--sh)}
+.jobrow{display:flex;align-items:center;gap:14px;min-height:76px;padding:12px 16px;color:var(--ink);text-decoration:none;border-bottom:1px solid var(--line)}
+.jobrow:last-child{border-bottom:0}
+.jobrow .ttl b{font-size:18px}
+.thumb{flex:none;width:48px;height:48px;border-radius:12px;display:grid;place-items:center}
+.st{flex:none;font-size:14px;font-weight:800;padding:6px 12px;border-radius:999px;background:#ECEEF2;color:var(--muted)}
+.st.ok{background:var(--good-soft);color:var(--good)}
+.empty{padding:24px;text-align:center;color:var(--muted);font-weight:600}
+.empty b{color:var(--ink);font-size:18px}
+.tabbar{position:sticky;bottom:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:var(--card);border-top:1px solid #E3E6EB;padding-bottom:env(safe-area-inset-bottom,0px);z-index:2}
+.tabbar a{height:68px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:14px;font-weight:700;color:#5B6472;text-decoration:none}
+.tabbar a[aria-current]{color:var(--ink);font-weight:800}
+
+/* controls */
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:4px;border-radius:16px;background:#E4E7EC;min-height:52px}
+.seg>*{border:0;border-radius:12px;background:transparent;color:var(--muted);font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center;text-decoration:none;padding:0 8px}
+.seg>[aria-pressed=true],.seg>[aria-current]{background:var(--card);color:var(--ink);font-weight:800;box-shadow:0 1px 2px rgba(14,23,38,.12)}
+.opt{min-height:64px;border-radius:16px;border:2px solid transparent;background:var(--card);box-shadow:var(--sh);padding:10px 14px;text-align:left;display:flex;flex-direction:column;justify-content:center}
+.opt b{font-size:16px;font-weight:800}
+.opt span{font-size:14px;font-weight:600;color:var(--muted)}
+.opt[aria-pressed=true]{border-color:var(--acc);background:#F5F8FF}
+.shape{min-height:112px;border-radius:18px;border:2px solid transparent;background:var(--card);box-shadow:var(--sh);color:var(--ink);padding:12px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:16px;font-weight:800}
+.shape[aria-pressed=true]{border-color:var(--yel)}
+.stepper{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card);border-radius:22px;box-shadow:var(--sh);padding:10px}
+.stepper button{flex:none;width:64px;height:64px;border-radius:18px;border:0;background:var(--key);display:grid;place-items:center}
+.stepper .v{text-align:center;font-size:44px;font-weight:600;line-height:1}
+.stepper .v small{display:block;font-family:Manrope,sans-serif;font-size:14px;font-weight:700;color:var(--muted);margin-top:6px}
+.chips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.chips button{height:50px;border-radius:14px;border:0;background:var(--card);box-shadow:var(--sh);font-family:"IBM Plex Mono",monospace;font-size:18px;font-weight:600}
+.chips button[aria-pressed=true]{background:var(--navy);color:#fff}
+.link{align-self:center;background:none;border:0;color:var(--muted);font-weight:700;text-decoration:underline;padding:10px;font-size:15px}
+.link.warn{color:var(--warn)}
+
+/* fields */
+.fld{display:block;min-width:0}
+.fld>span{display:block;font-size:15px;font-weight:700;color:var(--muted);margin:0 0 6px 4px}
+.fld input,.fld select{width:100%;height:60px;border-radius:16px;border:2px solid transparent;background:var(--card);box-shadow:var(--sh);padding:0 16px;font-size:20px;font-weight:700}
+.fld input:focus,.fld select:focus{outline:none;border-color:var(--acc)}
+.num input{font-family:"IBM Plex Mono",monospace;font-size:22px;font-weight:600}
+.u{position:relative}
+.u input{padding-right:60px}
+.u::after{content:attr(data-u);position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:16px;font-weight:700;color:var(--muted);pointer-events:none}
+
+/* roof drawing */
+.dia{position:relative;width:100%;aspect-ratio:350/250;border-radius:24px;overflow:hidden}
+.dia svg{position:absolute;inset:0;width:100%;height:100%}
+.sl{position:absolute;transform:translate(-50%,-50%);min-width:84px;height:42px;border-radius:10px;border:0;background:#fff;color:var(--navy);font-family:"IBM Plex Mono",monospace;font-size:16px;font-weight:600;padding:0 10px;white-space:nowrap}
+.sl.q{background:rgba(13,43,74,.92);color:#EAF2FF;border:2px dashed var(--bp2)}
+.sl.on{background:var(--yel);color:var(--navy);border:0}
+.mrow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:72px;border:0;border-bottom:1px solid var(--line);background:transparent;padding:10px 18px;text-align:left}
+.mrow:last-child{border-bottom:0}
+.mrow .k{display:flex;align-items:center;gap:12px;min-width:0}
+.mrow .k b{display:block;font-size:17px;font-weight:800}
+.mrow .k i{display:block;font-style:normal;font-size:14px;font-weight:600;color:var(--muted)}
+.tag{flex:none;width:36px;height:36px;border-radius:10px;background:var(--navy);color:#fff;display:grid;place-items:center;font-family:"IBM Plex Mono",monospace;font-size:17px;font-weight:600}
+.mrow .v{flex:none;font-family:"IBM Plex Mono",monospace;font-size:24px;font-weight:600}
+.mrow .v.q{font-family:Manrope,sans-serif;font-size:16px;font-weight:800;color:var(--acc)}
+
+/* buttons */
+.btn{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:64px;border-radius:20px;border:0;background:var(--acc);color:#fff;font-size:20px;font-weight:800;text-decoration:none;text-align:center;padding:0 16px}
+.btn[aria-disabled=true]{background:#C3C9D3;pointer-events:none}
+
+/* order */
+.hero{border-radius:24px;padding:20px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:132px}
+.hero .big{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.hero .big b{font-size:64px;font-weight:800;line-height:1;letter-spacing:-.03em}
+.hero .big span{font-size:21px;font-weight:700}
+.hero p{margin:6px 0 0;font-size:15px;font-weight:600;color:var(--bp)}
+.hero svg{flex:none}
+.ol{padding:0 18px}
+.ol .r{min-height:62px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:8px 0}
+.ol .r:last-child{border-bottom:0}
+.ol .r b{display:block;font-size:17px;font-weight:800}
+.ol .r>span>span{display:block;font-size:14px;font-weight:600;color:var(--muted)}
+.ol .q{flex:none;font-family:"IBM Plex Mono",monospace;font-size:24px;font-weight:600;white-space:nowrap}
+.ol .tot b{font-size:19px}
+.ol .tot .q{font-size:28px}
+.lc{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:56px;border-radius:16px;background:var(--card);box-shadow:var(--sh);padding:0 14px}
+.lc span{font-family:"IBM Plex Mono",monospace;font-size:19px;font-weight:600}
+.lc b{font-size:18px;font-weight:800;color:var(--acc-d)}
+
+/* cut list */
+.sides{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.sides button{height:48px;border-radius:14px;border:0;background:var(--card);box-shadow:var(--sh);font-size:16px;font-weight:800}
+.sides button[aria-pressed=true]{background:var(--navy);color:#fff}
+.map{border-radius:22px;overflow:hidden}
+.map svg{display:block;width:100%;height:auto}
+.cell{position:relative;min-height:84px;border-radius:16px;border:0;background:var(--card);box-shadow:var(--sh);padding:10px 14px;display:flex;flex-direction:column;justify-content:center;gap:2px;text-align:left;color:var(--ink)}
+.cell .n{font-size:15px;font-weight:800;color:var(--acc-d)}
+.cell .len{font-family:"IBM Plex Mono",monospace;font-size:24px;font-weight:600;line-height:1.15}
+.cell .ty{font-size:14px;font-weight:600;color:var(--muted)}
+.cell.full{background:var(--navy);color:#fff;box-shadow:none}
+.cell.full .n{color:var(--yel)}.cell.full .ty{color:var(--bp)}
+.cell[aria-pressed=true]{opacity:.45}
+.cell[aria-pressed=true] .len{text-decoration:line-through}
+.cell .ck{position:absolute;top:10px;right:10px;width:26px;height:26px;border-radius:13px;background:var(--good);display:grid;place-items:center}
+.prog{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:2px 2px -4px}
+.prog b{font-size:17px;font-weight:800}
+
+/* bottom sheets */
+.scrim{position:fixed;inset:0;background:rgba(14,23,38,.45);z-index:10}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:11;max-width:480px;margin:0 auto;background:var(--card);border-radius:28px 28px 0 0;padding:18px 20px calc(20px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:12px;box-shadow:0 -4px 24px rgba(14,23,38,.15);max-height:100%;overflow:auto}
+.sh-h{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sh-h b{display:block;font-size:24px;font-weight:800}
+.sh-h span{display:block;font-size:15px;font-weight:600;color:var(--muted)}
+.kbx{height:72px;border-radius:16px;background:var(--bg);border:2px solid var(--line);display:flex;align-items:baseline;justify-content:center;gap:6px;padding-top:12px}
+.kbx.on{border:3px solid var(--acc);background:#fff}
+.kbx .mono{font-size:42px;font-weight:600;line-height:1}
+.kbx i{font-style:normal;font-size:19px;font-weight:800;color:var(--muted)}
+.keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.keys button{height:56px;border-radius:14px;border:0;background:var(--bg);font-family:"IBM Plex Mono",monospace;font-size:26px;font-weight:600;display:grid;place-items:center}
+.keys .fn{background:#E4E7EC;font-family:Manrope,sans-serif;font-size:18px;font-weight:800}
+.keys .go{background:var(--acc);color:#fff;font-family:Manrope,sans-serif;font-size:19px;font-weight:800}
+.sheet .stepper{box-shadow:none;background:var(--bg)}
+.sheet .stepper button{background:#fff}
+.sheet .chips button{background:var(--bg);box-shadow:none}
+.sheet .chips button[aria-pressed=true]{background:var(--navy)}
+
+.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(20px);max-width:calc(100% - 32px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:14px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:20}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="top"><h1>Job calculator</h1></div>
-  <p class="lede">Roofing and Hardie siding takeoffs. Round up and check against the plans and the manufacturer's specs.</p>
-  <div class="seg tabs" role="group" aria-label="Calculator">
-    <button data-tab="roof" aria-pressed="true">Roofing</button>
-    <button data-tab="siding" aria-pressed="false">Hardie siding</button>
-  </div>
-
-  <div class="imp" id="imp">
-    <p><strong>Import a HOVER or EagleView report.</strong> Pick the PDF, or screenshots of the measurement summary. Claude reads it and fills in the numbers.</p>
-    <input type="file" id="impFile" class="vh" multiple accept="application/pdf,.pdf,image/png,image/jpeg,image/webp">
-    <label class="btn filebtn" for="impFile" id="impBtn">Choose report or screenshots</label>
-    <button class="btn-sm stop hide" id="impStop">Stop</button>
-    <div class="st" id="impSt" aria-live="polite">Getting import ready…</div>
-  </div>
-
-  <!-- ROOFING -->
-  <section class="pane" id="p-roof">
-    <div class="seg mode" role="group" aria-label="Material">
-      <button data-mat="metal" aria-pressed="true">Metal</button>
-      <button data-mat="shingle" aria-pressed="false">Shingles</button>
-    </div>
-    <div id="metalIn">
-      <div class="two">
-        <label class="field"><span>Panel</span><select class="inp" id="mPanel">
-          <option value="35.25|ex" selected>Exposed fastener 35¼"</option>
-          <option value="36|ex">R-panel / PBR (36")</option>
-          <option value="24|ex">5V crimp (24")</option>
-          <option value="16|ss">Standing seam 16"</option>
-          <option value="12|ss">Standing seam 12"</option>
-          <option value="18|ss">Standing seam 18"</option>
-        </select></label>
-        <label class="field"><span>Overhang past eave</span><div class="unit" data-u="in"><input class="inp" id="mOver" type="number" inputmode="decimal" step="any" value="2"></div></label>
-      </div>
-      <div class="three">
-        <label class="field"><span>Panel $/ft</span><div class="unit" data-u=""><input class="inp" id="prPanel" type="number" inputmode="decimal" step="any" min="0" value="0"></div></label>
-        <label class="field"><span>Trim $/ft</span><div class="unit" data-u=""><input class="inp" id="prTrim" type="number" inputmode="decimal" step="any" min="0" value="0"></div></label>
-        <label class="field"><span>Screws $/bag</span><div class="unit" data-u=""><input class="inp" id="prScrew" type="number" inputmode="decimal" step="any" min="0" value="0"></div></label>
-      </div>
-      <p class="auto">Enter your supplier prices to get an estimated cost.</p>
-    </div>
-
-    <div class="seg mode" role="group" aria-label="Measurements">
-      <button data-src="report" aria-pressed="false">From report</button>
-      <button data-src="footprint" aria-pressed="true">Footprint</button>
-    </div>
-
-    <div id="fpIn">
-      <div class="seg mode" role="group" aria-label="Roof style">
-        <button data-style="gable" aria-pressed="true">Gable</button>
-        <button data-style="hip" aria-pressed="false">Hip</button>
-      </div>
-      <div class="two">
-        <label class="field"><span>Length (along ridge)</span><div class="unit" data-u="ft"><input class="inp" id="rL" type="number" inputmode="decimal" step="any" value="40"></div></label>
-        <label class="field"><span>Width</span><div class="unit" data-u="ft"><input class="inp" id="rW" type="number" inputmode="decimal" step="any" value="30"></div></label>
-      </div>
-      <p class="auto">Measure to the drip edge so overhangs are included.</p>
-      <div class="two">
-        <label class="field"><span>Pitch</span><select class="inp pitch" id="rP"></select></label>
-        <label class="field"><span>Extra area (porch, dormers)</span><div class="unit" data-u="ft²"><input class="inp" id="rX" type="number" inputmode="decimal" step="any" value="0"></div></label>
-      </div>
-    </div>
-
-    <div id="repIn" hidden>
-      <div class="two">
-        <label class="field"><span>Total roof area</span><div class="unit" data-u="ft²"><input class="inp" id="qA" type="number" inputmode="decimal" step="any" placeholder="0"></div></label>
-        <label class="field"><span>Main pitch</span><select class="inp pitch" id="qP"></select></label>
-      </div>
-      <div class="three">
-        <label class="field"><span>Eaves</span><div class="unit" data-u="ft"><input class="inp" id="qE" type="number" inputmode="decimal" step="any" placeholder="0"></div></label>
-        <label class="field"><span>Rakes</span><div class="unit" data-u="ft"><input class="inp" id="qR" type="number" inputmode="decimal" step="any" placeholder="0"></div></label>
-        <label class="field"><span>Ridges</span><div class="unit" data-u="ft"><input class="inp" id="qRi" type="number" inputmode="decimal" step="any" placeholder="0"></div></label>
-        <label class="field"><span>Hips</span><div class="unit" data-u="ft"><input class="inp" id="qH" type="number" inputmode="decimal" step="any" placeholder="0"></div></label>
-        <label class="field"><span>Valleys</span><div class="unit" data-u="ft"><input class="inp" id="qV" type="number" inputmode="decimal" step="any" placeholder="0"></div></label>
-      </div>
-    </div>
-
-    <div class="two">
-      <label class="field"><span>Waste</span><div class="unit" data-u="%"><input class="inp" id="rWaste" type="number" inputmode="decimal" step="any" value="5"></div></label>
-      <label class="field" id="nailWrap"><span>Nails per shingle</span><select class="inp" id="rN"><option value="4">4 (standard)</option><option value="6">6 (high wind)</option></select></label>
-    </div>
-
-    <div class="out" aria-live="polite">
-      <p class="main" id="rOut">0</p><p class="lbl" id="rLbl"></p>
-      <div id="rCut"></div>
-      <dl id="rList"></dl>
-      <div id="rCost"></div>
-    </div>
-    <button class="btn alt copy" data-copy="p-roof">Copy order list</button>
-    <p class="note" id="rNote"></p>
-
-    <details>
-      <summary>Product coverage</summary>
-      <p class="note">Set these to match what you buy.</p>
-      <div class="two">
-        <label class="field sh"><span>Starter, ft per bundle</span><input class="inp" id="cStart" type="number" inputmode="decimal" step="any" value="110"></label>
-        <label class="field sh"><span>Ridge cap, ft per bundle</span><input class="inp" id="cRidge" type="number" inputmode="decimal" step="any" value="25"></label>
-        <label class="field mt"><span>Trim, usable ft per piece</span><input class="inp" id="cTrim" type="number" inputmode="decimal" step="any" value="10"></label>
-        <label class="field mt"><span>Screws per square</span><input class="inp" id="cScrew" type="number" inputmode="numeric" step="1" value="80"></label>
-        <label class="field"><span>Underlayment, squares per roll</span><input class="inp" id="cUnder" type="number" inputmode="decimal" step="any" value="10"></label>
-        <label class="field"><span>Ice and water, ft per roll</span><input class="inp" id="cIce" type="number" inputmode="decimal" step="any" value="66"></label>
-        <label class="field"><span>Ice and water rows at eaves</span><input class="inp" id="cIceRows" type="number" inputmode="numeric" step="1" min="0" value="1"></label>
-        <label class="field sh"><span>Nails per box</span><input class="inp" id="cNails" type="number" inputmode="numeric" step="1" value="7200"></label>
-      </div>
-    </details>
-  </section>
-
-  <!-- SIDING -->
-  <section class="pane" id="p-siding" hidden>
-    <div class="seg mode" role="group" aria-label="Measurements">
-      <button data-ssrc="report" aria-pressed="false">From report</button>
-      <button data-ssrc="walls" aria-pressed="true">Walls</button>
-    </div>
-
-    <div id="sWallsIn">
-      <div class="two">
-        <label class="field"><span>Total wall length</span><div class="unit" data-u="ft"><input class="inp" id="sL" type="number" inputmode="decimal" step="any" value="140"></div></label>
-        <label class="field"><span>Wall height</span><div class="unit" data-u="ft"><input class="inp" id="sH" type="number" inputmode="decimal" step="any" value="9"></div></label>
-      </div>
-      <p class="auto">Add up every wall you're siding. Height is to the soffit.</p>
-      <div class="three">
-        <label class="field"><span>Gables</span><input class="inp" id="gN" type="number" inputmode="numeric" step="1" min="0" value="2"></label>
-        <label class="field"><span>Gable width</span><div class="unit" data-u="ft"><input class="inp" id="gW" type="number" inputmode="decimal" step="any" value="30"></div></label>
-        <label class="field"><span>Gable height</span><div class="unit" data-u="ft"><input class="inp" id="gH" type="number" inputmode="decimal" step="any" value="7.5"></div></label>
-      </div>
-      <p class="grp">Openings and corners</p>
-      <div class="three">
-        <label class="field"><span>Windows</span><input class="inp" id="oW" type="number" inputmode="numeric" step="1" min="0" value="10"></label>
-        <label class="field"><span>Doors</span><input class="inp" id="oD" type="number" inputmode="numeric" step="1" min="0" value="2"></label>
-        <label class="field"><span>Garage doors</span><input class="inp" id="oG" type="number" inputmode="numeric" step="1" min="0" value="0"></label>
-        <label class="field"><span>Avg window</span><div class="unit" data-u="ft²"><input class="inp" id="oWs" type="number" inputmode="decimal" step="any" value="15"></div></label>
-        <label class="field"><span>Garage size</span><select class="inp" id="oGs"><option value="9x7">9×7</option><option value="16x7" selected>16×7</option></select></label>
-        <label class="field"><span>Outside corners</span><input class="inp" id="sC" type="number" inputmode="numeric" step="1" min="0" value="4"></label>
-      </div>
-    </div>
-
-    <div id="sRepIn" hidden>
-      <label class="field"><span>Siding area (openings already taken out)</span><div class="unit" data-u="ft²"><input class="inp" id="tA" type="number" inputmode="decimal" step="any" placeholder="0"></div></label>
-      <div class="three">
-        <label class="field"><span>Outside corners</span><div class="unit" data-u="ft"><input class="inp" id="tOC" type="number" inputmode="decimal" step="any" placeholder="0"></div></label>
-        <label class="field"><span>Inside corners</span><div class="unit" data-u="ft"><input class="inp" id="tIC" type="number" inputmode="decimal" step="any" placeholder="0"></div></label>
-        <label class="field"><span>Opening trim</span><div class="unit" data-u="ft"><input class="inp" id="tOT" type="number" inputmode="decimal" step="any" placeholder="0"></div></label>
-      </div>
-    </div>
-
-    <p class="grp">Plank</p>
-    <div class="two">
-      <label class="field"><span>HardiePlank width</span><select class="inp" id="pX">
-        <option value="4">5¼" (4" exp.)</option>
-        <option value="5">6¼" (5" exp.)</option>
-        <option value="6">7¼" (6" exp.)</option>
-        <option value="7" selected>8¼" (7" exp.)</option>
-        <option value="8">9¼" (8" exp.)</option>
-        <option value="10.75">12" (10¾" exp.)</option>
-      </select></label>
-      <label class="field"><span>Waste</span><div class="unit" data-u="%"><input class="inp" id="sWaste" type="number" inputmode="decimal" step="any" value="10"></div></label>
-    </div>
-
-    <div class="out" aria-live="polite">
-      <p class="main" id="sOut">0<small>planks</small></p><p class="lbl">12 ft HardiePlank, waste included</p>
-      <dl id="sList"></dl>
-    </div>
-    <button class="btn alt copy" data-copy="p-siding">Copy order list</button>
-    <p class="note">Trim is 12 ft boards: 2 boards per outside corner run, 1 per inside corner run, plus opening trim with 10% extra. Nails assume blind nailing at every stud on 16" centers plus trim.</p>
-  </section>
-</div>
-
-<div class="toast" id="toast" role="status"></div>
+<div id="app"></div>
+<input type="file" id="impFile" class="vh" multiple accept="application/pdf,.pdf,image/png,image/jpeg,image/webp" tabindex="-1" aria-hidden="true">
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
-function toast(msg){const t=document.getElementById('toast');if(!t)return;t.textContent=msg;t.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('show'),1800);}
-function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
-function dkey(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
-function pday(s){const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d,12);}
-function today(){const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate(),12);}
-function addDays(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x;}
-function weekStart(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate(),12);const dow=(x.getDay()+6)%7;return addDays(x,-dow);}
-function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
-const CHECK_SVG='<svg viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>';
-document.addEventListener('click',e=>{const b=e.target.closest('[data-close]');if(b)b.closest('dialog').close();});
-
 (function(){
-  const $=id=>document.getElementById(id);
-  const n=id=>{const v=parseFloat($(id).value);return isFinite(v)?v:0;};
-  const f=(x,d=0)=>(+(+x).toFixed(d)).toLocaleString('en-US');
-  const LS='jobcalc-v3';
-  const st={tab:'roof', mat:'metal', src:'footprint', style:'gable', ssrc:'walls'};
-  const WASTE={metal:{gable:5,hip:12,report:10},shingle:{gable:10,hip:15,report:12}};
+'use strict';
+const $=s=>document.querySelector(s);
+const app=$('#app');
+const LS='jobcalc-v4';
 
-  document.querySelectorAll('select.pitch').forEach(s=>{for(let p=1;p<=18;p++){const o=document.createElement('option');o.value=p;o.textContent=p+'/12';if(p===6)o.selected=true;s.append(o);}});
+// ---------- helpers ----------
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const x=parseFloat(v);return isFinite(x)?x:0;};
+const f=(x,d=0)=>(+(+x).toFixed(d)).toLocaleString('en-US');
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const pfOf=p=>Math.sqrt(1+(p/12)**2);
+const money=x=>'$'+x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const FR=['','⅛','¼','⅜','½','⅝','¾','⅞'];
+const fmtIn=i=>{const e=Math.round(i*8);const ft=Math.floor(e/96),r=e-ft*96;return ft+"' "+Math.floor(r/8)+FR[r%8]+'"';};
+const fmtFt=x=>fmtIn(x*12);
+const fmtW=i=>{const e=Math.round(i*8);return Math.floor(e/8)+FR[e%8]+'"';};
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('show'),2200);}
 
-  function ftin(ft){let inch=Math.ceil(ft*12-1e-6);return Math.floor(inch/12)+"' "+(inch%12)+'"';}
-  function rows(host,list){host.innerHTML='';for(const [k,v,sub] of list){if(v==null)continue;host.append(el('dt',null,k));const d=el('dd',null,v);if(sub)d.append(el('small',null,sub));host.append(d);}}
-  function setMain(id,num,unit){const e=$(id);e.textContent=num;if(unit)e.append(el('small',null,unit));}
+const PANELS=[['36|ex','R-panel / PBR','36" coverage'],['35.25|ex','Exposed fastener','35¼" coverage'],['24|ex','5V crimp','24" coverage'],['16|ss','Standing seam','16" wide'],['12|ss','Standing seam','12" wide'],['18|ss','Standing seam','18" wide']];
+const PLANKS=[[4,'5¼"','4" exposure'],[5,'6¼"','5" exposure'],[6,'7¼"','6" exposure'],[7,'8¼"','7" exposure'],[8,'9¼"','8" exposure'],[10.75,'12"','10¾" exposure']];
+const WASTE={metal:{gable:5,hip:12,report:10},shingle:{gable:10,hip:15,report:12}};
+const DEF={prPanel:0,prTrim:0,prScrew:0,cTrim:10,cScrew:80,cUnder:10,cIce:66,cIceRows:1,cStart:110,cRidge:25,cNails:7200,hipExtra:6};
+const SHAPE={gable:'Gable',hip:'Hip',report:'From report'};
 
-  // ---------- roof geometry, from either source ----------
-  function roofGeo(){
-    if(st.src==='report'){
-      return {area:n('qA'),pitch:n('qP'),eave:n('qE'),rake:n('qR'),ridge:n('qRi'),hips:n('qH'),valleys:n('qV'),gable:null};
-    }
-    const L=n('rL'),W=n('rW'),p=n('rP'),pf=Math.sqrt(1+(p/12)**2),run=W/2,rise=run*p/12;
-    const area=L*W*pf+n('rX');
-    if(st.style==='gable') return {area,pitch:p,eave:2*L,rake:4*run*pf,ridge:L,hips:0,valleys:0,gable:{L,slope:run*pf}};
-    const hip=Math.sqrt(2*run*run+rise*rise);
-    return {area,pitch:p,eave:2*(L+W),rake:0,ridge:Math.max(0,L-W),hips:4*hip,valleys:0,gable:null};
+// ---------- icons ----------
+const sv=(w,h,vb,body,extra='')=>`<svg width="${w}" height="${h}" viewBox="${vb}" fill="none" ${extra} aria-hidden="true">${body}</svg>`;
+const I={
+  back:sv(22,22,'0 0 24 24','<path d="M15 18l-6-6 6-6"/>','stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"'),
+  plus:(c,s=30)=>sv(s,s,'0 0 24 24','<path d="M12 5v14M5 12h14"/>',`stroke="${c}" stroke-width="2.75" stroke-linecap="round"`),
+  minus:sv(28,28,'0 0 24 24','<path d="M5 12h14"/>','stroke="currentColor" stroke-width="2.75" stroke-linecap="round"'),
+  arrow:sv(24,24,'0 0 24 24','<path d="M5 12h14M13 6l6 6-6 6"/>','stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"'),
+  upload:sv(28,28,'0 0 24 24','<path d="M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 002 2h12a2 2 0 002-2v-4"/>','stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"'),
+  send:sv(24,24,'0 0 24 24','<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>','stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"'),
+  msg:sv(24,24,'0 0 24 24','<path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>','stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"'),
+  check:sv(16,16,'0 0 16 16','<path d="M3.5 8.5l3 3 6-7"/>','stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"'),
+  del:sv(26,26,'0 0 24 24','<path d="M21 5H9l-6 7 6 7h12zM17 9l-6 6M11 9l6 6"/>','stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"'),
+  home:sv(26,26,'0 0 24 24','<path d="M3 11l9-7 9 7v9H3z"/>','stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"'),
+  gear:sv(26,26,'0 0 24 24','<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>','stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"'),
+  roof:sv(32,32,'0 0 24 24','<path d="M2 12L12 4l10 8"/><path d="M5 10v10h14V10"/>','stroke="#1F4FD8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'),
+  siding:sv(32,32,'0 0 24 24','<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 8h18M3 12h18M3 16h18"/>','stroke="#1F4FD8" stroke-width="2" stroke-linecap="round"')
+};
+function mini(kind,c,w=34,h=26){
+  const b={
+    gable:'<rect x="2" y="2" width="30" height="22"/><path d="M2 13h30"/>',
+    hip:'<rect x="2" y="2" width="30" height="22"/><path d="M2 2l11 11M32 2L21 13M32 24L21 13M2 24l11-11M13 13h8"/>',
+    report:'<path d="M9 2h12l6 6v16H9z"/><path d="M21 2v6h6M13 13h10M13 17h10M13 21h6"/>',
+    siding:'<rect x="2" y="2" width="30" height="22"/><path d="M2 7.5h30M2 13h30M2 18.5h30"/>'
+  }[kind];
+  return sv(w,h,'0 0 34 26',b,`stroke="${c}" stroke-width="1.75" stroke-linejoin="round"`);
+}
+const kindOf=j=>j.type==='siding'?'siding':j.shape;
+
+// ---------- data ----------
+function newJob(type,mat){
+  const t=Date.now();
+  return {id:uid(),type,name:'',mat:mat||'metal',panel:'36|ex',over:2,shape:'hip',pitch:6,L:0,W:0,extra:0,waste:null,nails:4,
+    rep:{a:0,p:6,e:0,r:0,ri:0,h:0,v:0},
+    sd:{src:'walls',L:0,H:9,gN:0,gW:0,gH:0,oW:0,oD:0,oG:0,oWs:15,oGs:'16x7',sC:4,tA:0,tOC:0,tIC:0,tOT:0,pX:7,waste:10},
+    done:{},created:t,updated:t};
+}
+function migrate(d){
+  const o=JSON.parse(localStorage.getItem('jobcalc-v3')||'null'); if(!o||!o.vals) return;
+  const v=o.vals,s=o.st||{};
+  for(const k of ['prPanel','prTrim','prScrew','cTrim','cScrew','cUnder','cIce','cIceRows','cStart','cRidge','cNails']) if(v[k]!=null&&v[k]!=='') d.set[k]=num(v[k]);
+  if(num(v.rL)>0||num(v.qA)>0){
+    const j=newJob('roof',s.mat==='shingle'?'shingle':'metal'); j.name='Saved job';
+    j.shape=s.src==='report'?'report':(s.style==='hip'?'hip':'gable');
+    j.L=num(v.rL); j.W=num(v.rW); j.pitch=num(v.rP)||6; j.extra=num(v.rX); if(v.mPanel) j.panel=v.mPanel;
+    j.over=v.mOver!=null?num(v.mOver):2; j.nails=num(v.rN)||4;
+    j.rep={a:num(v.qA),p:num(v.qP)||6,e:num(v.qE),r:num(v.qR),ri:num(v.qRi),h:num(v.qH),v:num(v.qV)};
+    d.jobs.push(j);
   }
+}
+function load(){
+  let d=null; try{d=JSON.parse(localStorage.getItem(LS)||'null');}catch(e){}
+  if(!d||!Array.isArray(d.jobs)) d={jobs:[],set:{}};
+  d.set=Object.assign({},DEF,d.set||{});
+  if(!d.migrated){ d.migrated=true; try{migrate(d);}catch(e){} }
+  return d;
+}
+const D=load();
+function save(){try{localStorage.setItem(LS,JSON.stringify(D));}catch(e){}}
+const getJob=id=>D.jobs.find(j=>j.id===id);
+function touch(j){if(j)j.updated=Date.now();save();}
+function setPath(o,path,v){const p=path.split('.');let t=o;for(let i=0;i<p.length-1;i++)t=t[p[i]];t[p[p.length-1]]=v;}
 
-  function roof(){
-    const g=roofGeo(), w=1+n('rWaste')/100;
-    const sqW=g.area*w/100;
-    const isSS=st.mat==='metal'&&$('mPanel').value.endsWith('|ss');
-    const under=['Underlayment'+(isSS?' (high-temp synthetic)':''),Math.ceil(g.area*1.1/100/Math.max(.1,n('cUnder')))+' rolls'];
-    const iceLF=g.eave*Math.max(0,Math.round(n('cIceRows')))+g.valleys;
-    const ice=['Ice and water shield',Math.ceil(iceLF/Math.max(1,n('cIce')))+' rolls',f(iceLF)+' ft'];
-    const cut=$('rCut'); cut.innerHTML=''; $('rCost').innerHTML='';
-    $('rNote').textContent='';
-    if(!(g.area>0)){ setMain('rOut','0',''); $('rLbl').textContent=st.src==='report'?'Enter the report numbers or import the report.':'Enter the roof size.'; rows($('rList'),[]); return; }
+// ---------- math ----------
+const wasteOf=j=>j.type==='siding'?num(j.sd.waste):(j.waste!=null?num(j.waste):WASTE[j.mat][j.shape]);
+function geo(j){
+  if(j.shape==='report'){const r=j.rep;return {area:num(r.a),pitch:num(r.p)||6,eave:num(r.e),rake:num(r.r),ridge:num(r.ri),hips:num(r.h),valleys:num(r.v)};}
+  const L=num(j.L),W=num(j.W),p=num(j.pitch),pf=pfOf(p),area=L*W*pf+num(j.extra);
+  if(j.shape==='gable'){const run=W/2;return {area,pitch:p,eave:2*L,rake:4*run*pf,ridge:L,hips:0,valleys:0};}
+  const run=Math.min(L,W)/2,rise=run*p/12;
+  return {area,pitch:p,eave:2*(L+W),rake:0,ridge:Math.abs(L-W),hips:4*Math.sqrt(2*run*run+rise*rise),valleys:0};
+}
+function measured(j){
+  if(j.type==='siding'){const s=j.sd;return s.src==='report'?num(s.tA)>0:(num(s.L)>0&&num(s.H)>0);}
+  return j.shape==='report'?num(j.rep.a)>0:(num(j.L)>0&&num(j.W)>0);
+}
+const hasCut=j=>j.type==='roof'&&j.mat==='metal'&&j.shape!=='report';
 
-    if(st.mat==='shingle'){
-      setMain('rOut',Math.ceil(sqW*3),'bundles'); $('rLbl').textContent='Shingles, 3 bundles per square';
-      const nails=Math.ceil(sqW*67)*n('rN');
-      rows($('rList'),[
-        ['Roof area',f(g.area)+' ft²','('+f(g.area/100,1)+' sq)'],
-        ['Squares with waste',f(sqW,1)],
-        ['Starter strip',Math.ceil((g.eave+g.rake)/Math.max(1,n('cStart')))+' bundles',f(g.eave+g.rake)+' ft'],
-        ['Ridge cap',Math.ceil((g.ridge+g.hips)/Math.max(1,n('cRidge')))+' bundles',f(g.ridge+g.hips)+' ft'],
-        under, ice,
-        ['Drip edge',Math.ceil((g.eave+g.rake)*1.05/10)+' pcs','10 ft'],
-        ['Coil nails',Math.max(1,Math.ceil(nails/Math.max(1,n('cNails'))))+' box'+(nails>n('cNails')?'es':''),'~'+f(nails)]
-      ]);
-      return;
-    }
-
-    // metal
-    const [covIn,kind]=$('mPanel').value.split('|'); const cov=+covIn, covFt=cov/12, ss=kind==='ss';
-    const trimLen=Math.max(1,n('cTrim')); let trimPcs=0;
-    const pcs=lf=>{if(!(lf>0))return null;const k=Math.ceil(lf*1.05/trimLen);trimPcs+=k;return k+' pcs';};
-    let totalLF, panels, clips, screwBags=0;
-    if(g.gable){
-      const perSide=Math.ceil(g.gable.L/covFt);
-      const lenIn=Math.ceil(g.gable.slope*12+n('mOver'));
-      const lenFt=lenIn/12;
-      const extraLF=n('rX')>0?n('rX')*w/covFt:0;
-      panels=perSide*2+Math.ceil(n('rW')>0&&n('rX')>0?extraLF/lenFt:0);
-      totalLF=perSide*2*lenFt+extraLF;
-      setMain('rOut',panels,'panels');
-      $('rLbl').textContent=(ss?'Standing seam, ':'')+cov+'" coverage, cut to length';
-      const c=el('div','cut',perSide+' per side × 2 @ '+ftin(lenFt));
-      c.append(el('span',null,'Cut list: '+(perSide*2)+' panels at '+ftin(lenFt)+' ('+lenIn+'")'+(extraLF?'. Porch/dormer area adds about '+f(extraLF)+' ft of panel.':'.')));
-      cut.append(c);
-      clips=ss?perSide*2*(Math.ceil(lenFt/2)+1):0;
-    } else {
-      totalLF=g.area*w/covFt;
-      panels=Math.ceil(g.eave/covFt);
-      setMain('rOut',f(Math.ceil(totalLF/10)*10),'ft of panel');
-      $('rLbl').textContent=(ss?'Standing seam, ':'')+cov+'" coverage, waste included';
-      $('rNote').textContent='Hip and cut-up roofs have a different panel length on every facet. Use this for pricing, and send the report to your supplier for the cut list.';
-      clips=ss?Math.ceil(totalLF/2)+panels:0;
-    }
-    const list=[
-      ['Roof area',f(g.area)+' ft²','('+f(g.area/100,1)+' sq)'],
-      ['Squares with waste',f(sqW,1)],
-      g.gable?['Total panel',f(totalLF)+' ft']:['Panels along eaves','~'+panels,'lengths vary'],
-      ['Eave trim',pcs(g.eave),f(g.eave)+' ft'],
-      ['Rake / gable trim',pcs(g.rake),g.rake?f(g.rake)+' ft':''],
-      ['Ridge cap',pcs(g.ridge),g.ridge?f(g.ridge)+' ft':''],
-      ['Hip cap',pcs(g.hips),g.hips?f(g.hips)+' ft':''],
-      ['Valley flashing',pcs(g.valleys),g.valleys?f(g.valleys)+' ft':'']
-    ];
-    if(ss){
-      const z=2*g.ridge+2*g.hips;
-      list.push(['Z-closure',pcs(z),z?f(z)+' ft':'']);
-      list.push(['Panel clips','~'+f(clips),'24" o.c.']);
-      list.push(['Pancake screws','~'+f(clips),'1 per clip']);
-    } else {
-      list.push(['Inside closures (eave)',Math.ceil(g.eave/covFt)+' pcs']);
-      list.push(['Outside closures (ridge and hips)',(g.ridge+g.hips)?Math.ceil(2*(g.ridge+g.hips)/covFt)+' pcs':null]);
-      const screws=Math.ceil(sqW*n('cScrew')); screwBags=Math.ceil(screws/250);
-      list.push(['Panel screws',screwBags+' bags','~'+f(screws)+', 250/bag']);
-    }
-    list.push(under, ice);
-    rows($('rList'),list);
-    const money=x=>'$'+x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-    const cP=totalLF*n('prPanel'), cT=trimPcs*trimLen*n('prTrim'), cS=screwBags*n('prScrew'), tot=cP+cT+cS;
-    if(tot>0){
-      const cl=el('dl'); cl.style.marginTop='12px';
-      rows(cl,[['Panels',money(cP),f(totalLF)+' ft'],['Trim',cT?money(cT):null,trimPcs+' pcs × '+f(trimLen)+' ft'],['Screws',cS?money(cS):null,screwBags+' bags']]);
-      const box=el('div','cost'); box.append(el('span',null,'Est. material'+(ss?' (clips not priced)':'')),el('b',null,money(tot)));
-      $('rCost').append(cl,box);
-    }
+// One roof side, panels laid from the left corner. E = eave length (in), R = plan run (in).
+// With hips at both ends, the roof height available at x along the eave is min(x, E-x, R).
+function sideCut(E,R,cov,pf,over,hips){
+  const n=Math.max(1,Math.ceil(E/cov-1e-6)),panels=[];
+  const h=x=>Math.min(x,E-x,R);
+  for(let i=1;i<=n;i++){
+    const a=(i-1)*cov,b=Math.min(i*cov,E);
+    let lp=R,sp=R;
+    if(hips){const m=(a<=E/2&&b>=E/2)?E/2:(b<E/2?b:E-a);lp=Math.min(R,m);sp=Math.min(h(a),h(b));}
+    const cut=Math.round((lp*pf+over)*8)/8, hip=hips&&sp<R-0.01, w=b-a;
+    panels.push({n:i,cut,hip,rip:w<cov-0.05?Math.round(w*8)/8:0});
   }
+  const g=new Map();
+  for(const p of panels){const k=(p.hip?'h':'f')+p.cut+(p.rip?'r'+p.rip:'');if(!g.has(k))g.set(k,{key:k,cut:p.cut,hip:p.hip,rip:p.rip,nums:[]});g.get(k).nums.push(p.n);}
+  return {E,R,n,cov,hips,panels,groups:[...g.values()].sort((x,y)=>x.nums[0]-y.nums[0])};
+}
+function cutSets(j){
+  if(!hasCut(j)) return null;
+  const L=num(j.L),W=num(j.W); if(!(L>0&&W>0)) return null;
+  const cov=+j.panel.split('|')[0],pf=pfOf(num(j.pitch)),over=num(j.over);
+  if(j.shape==='gable') return [Object.assign({key:'AC',label:'Sides A + C',sets:2},sideCut(L*12,W/2*12,cov,pf,over,false))];
+  const R=Math.min(L,W)/2*12;
+  return [Object.assign({key:'AC',label:'Sides A + C',sets:2},sideCut(L*12,R,cov,pf,over,true)),
+          Object.assign({key:'BD',label:'Sides B + D',sets:2},sideCut(W*12,R,cov,pf,over,true))];
+}
+function grpLabel(g){
+  const a=g.nums; if(a.length===1) return '#'+a[0]; if(a.length===2) return '#'+a[0]+' + #'+a[1];
+  return a.every((x,i)=>!i||x===a[i-1]+1)?'#'+a[0]+'–'+a[a.length-1]:a.map(x=>'#'+x).join(', ');
+}
 
-  function siding(){
-    let area,oc,ic,ot;
-    if(st.ssrc==='report'){ area=n('tA'); oc=n('tOC'); ic=n('tIC'); ot=n('tOT'); }
-    else {
-      const wall=n('sL')*n('sH'), gable=Math.max(0,Math.round(n('gN')))*n('gW')*n('gH')/2;
-      const nw=Math.max(0,Math.round(n('oW'))), nd=Math.max(0,Math.round(n('oD'))), ng=Math.max(0,Math.round(n('oG')));
-      const gd=$('oGs').value==='9x7'?{a:63,t:23}:{a:112,t:30};
-      area=Math.max(0,wall+gable-(nw*n('oWs')+nd*20+ng*gd.a));
-      oc=Math.max(0,Math.round(n('sC')))*n('sH'); ic=0;
-      ot=nw*4*Math.sqrt(Math.max(1,n('oWs')))+nd*17+ng*gd.t;
+function roofCalc(j){
+  const S=D.set,g=geo(j),wp=wasteOf(j),w=1+wp/100,sqW=g.area*w/100;
+  const C={sq:sqW,area:g.area,rows:[],cost:null,lengths:null,sub:'',note:''};
+  const und={n:'Underlayment',s:'rolls · '+f(num(S.cUnder))+' squares each',q:Math.ceil(g.area*1.1/100/Math.max(.1,num(S.cUnder)))};
+  const iceLF=g.eave*Math.max(0,Math.round(num(S.cIceRows)))+g.valleys;
+  const ice=iceLF>0?{n:'Ice and water',s:'rolls · '+f(iceLF)+' ft',q:Math.ceil(iceLF/Math.max(1,num(S.cIce)))}:null;
+  if(j.mat==='shingle'){
+    const bundles=Math.ceil(sqW*3),nails=Math.ceil(sqW*67)*(num(j.nails)||4);
+    C.sub=wp+'% waste in · '+bundles+' bundles';
+    C.rows=[{n:'Shingles',s:'bundles · 3 per square',q:bundles},
+      {n:'Starter strip',s:'bundles · '+f(g.eave+g.rake)+' ft',q:Math.ceil((g.eave+g.rake)/Math.max(1,num(S.cStart)))},
+      (g.ridge+g.hips)>0?{n:'Ridge cap',s:'bundles · '+f(g.ridge+g.hips)+' ft',q:Math.ceil((g.ridge+g.hips)/Math.max(1,num(S.cRidge)))}:null,
+      und,ice,
+      {n:'Drip edge',s:'10 ft pieces',q:Math.ceil((g.eave+g.rake)*1.05/10)},
+      {n:'Coil nails',s:'boxes · ~'+f(nails)+' nails',q:Math.max(1,Math.ceil(nails/Math.max(1,num(S.cNails))))}].filter(Boolean);
+    return C;
+  }
+  const [cs,kind]=j.panel.split('|'),cov=+cs,covFt=cov/12,ss=kind==='ss';
+  if(ss) und.n='Underlayment (high-temp)';
+  const tl=Math.max(1,num(S.cTrim)); let trimPcs=0;
+  const trim=(n,lf)=>{if(!(lf>0))return null;const k=Math.ceil(lf*1.05/tl);trimPcs+=k;return {n,s:f(tl)+' ft pieces · '+f(lf)+' ft',q:k};};
+  const extraLF=num(j.extra)>0&&j.shape!=='report'?num(j.extra)*w/covFt:0;
+  const sets=cutSets(j); let panels=0,totalLF=0,clips=0;
+  if(sets){
+    const m=new Map(); let lfIn=0;
+    for(const s of sets) for(const p of s.panels){
+      const o=Math.ceil(p.cut+(p.hip?num(S.hipExtra):0)-1e-6);
+      m.set(o,(m.get(o)||0)+s.sets); panels+=s.sets; lfIn+=o*s.sets;
+      clips+=(Math.ceil(p.cut/24)+1)*s.sets;
     }
-    const exp=parseFloat($('pX').value), withW=area*(1+n('sWaste')/100);
-    const planks=Math.ceil(withW/exp);
-    setMain('sOut',planks,'planks');
-    const ocB=Math.ceil(oc*2/12), icB=Math.ceil(ic/12), otB=Math.ceil(ot*1.1/12);
-    rows($('sList'),[
-      ['Area to side',f(area)+' ft²','after openings'],
-      ['Squares with waste',f(withW/100,1)],
-      ['Outside corner trim',oc?ocB+' boards':null,oc?f(oc)+' ft':''],
-      ['Inside corner trim',ic?icB+' boards':null,ic?f(ic)+' ft':''],
-      ['Opening trim',ot?otB+' boards':null,ot?f(ot)+' ft':''],
-      ['Siding nails, about',f(Math.ceil((planks*9+(ocB+icB+otB)*12)/100)*100)]
-    ]);
+    totalLF=lfIn/12+extraLF;
+    C.lengths=[...m.entries()].sort((a,b)=>a[0]-b[0]).map(([len,qty])=>({len,qty}));
+    C.sub=wp+'% waste in · '+panels+' panels';
+    C.rows.push({n:'Panels',s:(ss?'standing seam · ':'')+cov+'" coverage · '+f(totalLF)+' ft',q:panels});
+    if(extraLF) C.note='The porch / dormer area adds about '+f(extraLF)+' ft of panel. It isn’t in the cut list.';
+  } else {
+    totalLF=g.area*w/covFt; panels=Math.ceil(g.eave/covFt); clips=Math.ceil(totalLF/2)+panels;
+    C.sub=wp+'% waste in · '+f(Math.ceil(totalLF/10)*10)+' ft of panel';
+    C.rows.push({n:'Panel',s:(ss?'standing seam · ':'')+cov+'" coverage · lengths vary',q:f(Math.ceil(totalLF/10)*10)+' ft'});
+    C.note='From report numbers. Send the report to your supplier for exact panel lengths.';
   }
+  C.rows.push(trim('Eave trim',g.eave),trim('Rake trim',g.rake),trim('Ridge cap',g.ridge),trim('Hip cap',g.hips),trim('Valley flashing',g.valleys));
+  let bags=0;
+  if(ss){
+    C.rows.push(trim('Z-closure',2*g.ridge+2*g.hips));
+    C.rows.push({n:'Panel clips',s:'24" on center',q:'~'+f(clips)},{n:'Pancake screws',s:'1 per clip',q:'~'+f(clips)});
+  } else {
+    C.rows.push({n:'Inside closures',s:'at the eaves',q:Math.ceil(g.eave/covFt)});
+    if(g.ridge+g.hips>0) C.rows.push({n:'Outside closures',s:'ridge and hips',q:Math.ceil(2*(g.ridge+g.hips)/covFt)});
+    const screws=Math.ceil(sqW*num(S.cScrew)); bags=Math.ceil(screws/250);
+    C.rows.push({n:'Panel screws',s:'bags of 250 · ~'+f(screws)+' screws',q:bags});
+  }
+  C.rows.push(und,ice); C.rows=C.rows.filter(Boolean);
+  const cP=totalLF*num(S.prPanel),cT=trimPcs*tl*num(S.prTrim),cS=bags*num(S.prScrew);
+  if(cP+cT+cS>0) C.cost={rows:[['Panels',cP],['Trim',cT],['Screws',cS]].filter(r=>r[1]>0),total:cP+cT+cS,ss};
+  return C;
+}
+function sidingCalc(j){
+  const s=j.sd; let area,oc,ic,ot;
+  if(s.src==='report'){area=num(s.tA);oc=num(s.tOC);ic=num(s.tIC);ot=num(s.tOT);}
+  else{
+    const wall=num(s.L)*num(s.H),gable=Math.max(0,Math.round(num(s.gN)))*num(s.gW)*num(s.gH)/2;
+    const nw=Math.max(0,Math.round(num(s.oW))),nd=Math.max(0,Math.round(num(s.oD))),ng=Math.max(0,Math.round(num(s.oG)));
+    const gd=s.oGs==='9x7'?{a:63,t:23}:{a:112,t:30};
+    area=Math.max(0,wall+gable-(nw*num(s.oWs)+nd*20+ng*gd.a));
+    oc=Math.max(0,Math.round(num(s.sC)))*num(s.H); ic=0;
+    ot=nw*4*Math.sqrt(Math.max(1,num(s.oWs)))+nd*17+ng*gd.t;
+  }
+  const exp=num(s.pX)||7,wp=num(s.waste),withW=area*(1+wp/100),planks=Math.ceil(withW/exp);
+  const pk=PLANKS.find(p=>p[0]===exp);
+  const ocB=Math.ceil(oc*2/12),icB=Math.ceil(ic/12),otB=Math.ceil(ot*1.1/12);
+  const rows=[{n:'HardiePlank',s:'12 ft planks · '+(pk?pk[1]+' ('+pk[2]+')':exp+'" exposure'),q:planks},
+    oc?{n:'Outside corner trim',s:'12 ft boards · '+f(oc)+' ft',q:ocB}:null,
+    ic?{n:'Inside corner trim',s:'12 ft boards · '+f(ic)+' ft',q:icB}:null,
+    ot?{n:'Window and door trim',s:'12 ft boards · '+f(ot)+' ft',q:otB}:null,
+    {n:'Siding nails',s:'about',q:'~'+f(Math.ceil((planks*9+(ocB+icB+otB)*12)/100)*100)}].filter(Boolean);
+  return {sq:withW/100,planks,rows,sub:wp+'% waste in · '+f(area)+' ft² to side'};
+}
+function desc(j){
+  if(j.type==='siding') return 'Hardie siding'+(measured(j)?' · '+f(sidingCalc(j).sq,1)+' sq':'');
+  const m=j.mat==='metal'?'metal':'shingles';
+  if(j.shape==='report') return 'From report · '+m;
+  let s=SHAPE[j.shape]+' · '+m+' · '+num(j.pitch)+'/12';
+  if(measured(j)) s+=' · '+fmtFt(num(j.L)).replace(/ 0"$/,'')+' × '+fmtFt(num(j.W)).replace(/ 0"$/,'');
+  return s;
+}
+const editSub=j=>j.type==='siding'?'siding':(j.shape==='report'?'report':'roof');
 
-  // ---------- state + UI ----------
-  function calc(){roof();siding();save();}
-  function save(){const vals={};document.querySelectorAll('input.inp,select.inp').forEach(i=>{if(i.id)vals[i.id]=i.value;});try{localStorage.setItem(LS,JSON.stringify({st,vals}));}catch(e){}}
-  function load(){try{const s=JSON.parse(localStorage.getItem(LS)||'null');if(!s)return;Object.assign(st,s.st||{});for(const [k,v] of Object.entries(s.vals||{})){const i=$(k);if(i)i.value=v;}}catch(e){}}
-  function wasteKey(){return st.src==='report'?'report':st.style;}
-  function isDefaultWaste(){const v=n('rWaste');return Object.values(WASTE).some(m=>Object.values(m).includes(v));}
-  function syncWaste(){ if(isDefaultWaste()) $('rWaste').value=WASTE[st.mat][wasteKey()]; }
-  function show(){
-    const pr=(sel,key)=>document.querySelectorAll('['+sel+']').forEach(b=>b.setAttribute('aria-pressed',String(b.getAttribute(sel)===st[key])));
-    pr('data-tab','tab');pr('data-mat','mat');pr('data-src','src');pr('data-style','style');pr('data-ssrc','ssrc');
-    $('p-roof').hidden=st.tab!=='roof'; $('p-siding').hidden=st.tab!=='siding';
-    $('metalIn').hidden=st.mat!=='metal'; $('nailWrap').classList.toggle('hide',st.mat!=='shingle');
-    document.querySelectorAll('.sh').forEach(e=>e.classList.toggle('hide',st.mat!=='shingle'));
-    document.querySelectorAll('.mt').forEach(e=>e.classList.toggle('hide',st.mat!=='metal'));
-    $('fpIn').hidden=st.src!=='footprint'; $('repIn').hidden=st.src!=='report';
-    $('sWallsIn').hidden=st.ssrc!=='walls'; $('sRepIn').hidden=st.ssrc!=='report';
-    calc();
+// ---------- text to send ----------
+function orderText(j){
+  const L=[(j.name||'Job').toUpperCase()+' — '+(j.type==='siding'?'HARDIE SIDING':(j.mat==='metal'?'METAL ROOF':'SHINGLE ROOF'))+' ORDER'];
+  if(j.type==='siding'){const c=sidingCalc(j);for(const r of c.rows)L.push(r.n+': '+r.q+' ('+r.s+')');return L.join('\n');}
+  const c=roofCalc(j);
+  L.push(desc(j)); L.push(f(c.sq,1)+' squares ('+c.sub+')');
+  if(j.mat==='metal'){const p=PANELS.find(x=>x[0]===j.panel);if(p)L.push('Panel: '+p[1]+', '+p[2]);}
+  if(c.lengths){L.push('');L.push('PANEL LENGTHS');for(const x of c.lengths)L.push(x.qty+' @ '+fmtIn(x.len));L.push('');}
+  for(const r of c.rows)L.push(r.n+': '+r.q+' ('+r.s+')');
+  if(c.cost)L.push('Est. material: '+money(c.cost.total));
+  return L.join('\n');
+}
+function cutText(j){
+  const sets=cutSets(j); if(!sets) return '';
+  const L=[(j.name||'Job').toUpperCase()+' — CUT LIST',num(j.pitch)+'/12 · '+j.panel.split('|')[0]+'" panels · lengths include '+fmtW(num(j.over))+' past the eave'];
+  for(const s of sets){
+    L.push('');L.push(s.label.toUpperCase()+' — '+fmtIn(s.E)+' eave each. Start flush at the left corner.');
+    for(const g of s.groups) L.push(g.nums.length*s.sets+' pcs @ '+fmtIn(g.cut)+(g.hip?' hip cut':' square')+' ('+grpLabel(g)+' each side)'+(g.rip?', rip to '+fmtW(g.rip)+' wide':''));
   }
-  const bind=(sel,key,after)=>document.querySelectorAll('['+sel+']').forEach(b=>b.onclick=()=>{st[key]=b.getAttribute(sel);if(after)after();show();});
-  bind('data-tab','tab'); bind('data-mat','mat',syncWaste); bind('data-src','src',syncWaste); bind('data-style','style',syncWaste); bind('data-ssrc','ssrc');
-  document.querySelectorAll('input.inp,select.inp').forEach(i=>i.addEventListener('input',calc));
-  document.querySelectorAll('input[type=number]').forEach(i=>i.addEventListener('focus',()=>i.select()));
+  return L.join('\n');
+}
+async function share(text,title){
+  if(navigator.share){try{await navigator.share({title,text});return;}catch(e){if(e&&e.name==='AbortError')return;}}
+  try{await navigator.clipboard.writeText(text);toast('Copied. Paste it in a text or email.');}
+  catch(e){const t=document.createElement('textarea');t.value=text;document.body.append(t);t.select();let ok=false;try{ok=document.execCommand('copy');}catch(_){}t.remove();toast(ok?'Copied. Paste it in a text or email.':'Couldn’t copy on this device.');}
+}
 
-  // ---------- copy order list ----------
-  document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{
-    const pane=$(b.dataset.copy), out=pane.querySelector('.out'), lines=[];
-    const head=(pane.id==='p-roof'?(st.mat==='metal'?'METAL ROOF':'SHINGLE ROOF'):'HARDIE SIDING')+' ORDER';
-    lines.push(head);
-    const main=out.querySelector('.main'), lbl=out.querySelector('.lbl'), cut=out.querySelector('.cut');
-    lines.push(main.textContent.replace(/(\d)([a-z])/i,'$1 $2')+(lbl&&lbl.textContent?' ('+lbl.textContent+')':''));
-    if(cut) lines.push(cut.firstChild.textContent);
-    out.querySelectorAll('dl').forEach(dl=>{const k=[...dl.children];for(let i=0;i+1<k.length;i+=2){const dd=k[i+1];const sub=dd.querySelector('small');const v=sub?dd.firstChild.textContent+' ('+sub.textContent.replace(/^\(|\)$/g,'')+')':dd.textContent;lines.push(k[i].textContent+': '+v);}});
-    const c=out.querySelector('.cost'); if(c) lines.push(c.firstChild.textContent+': '+c.lastChild.textContent);
-    const text=lines.join('\n');
-    try{await navigator.clipboard.writeText(text);toast('Order list copied');}
-    catch(e){const t=document.createElement('textarea');t.value=text;t.className='inp';t.rows=8;t.readOnly=true;b.after(t);t.focus();t.select();toast('Select and copy the list');}
-  });
+// ---------- routing + transient UI ----------
+let R={v:'home'};
+const ui={kp:null,pitch:null,set:'AC'};
+function parse(){
+  const p=location.hash.replace(/^#\/?/,'').split('/').filter(Boolean);
+  if(p[0]==='job'&&p[1]) return {v:'job',id:p[1],sub:p[2]||'order'};
+  if(p[0]==='new') return {v:'new',kind:p[1]};
+  if(p[0]==='settings') return {v:'settings'};
+  return {v:'home'};
+}
+function route(){
+  const r=parse(); ui.kp=null; ui.pitch=null;
+  if(r.v==='new'){
+    const j=newJob(r.kind==='siding'?'siding':'roof',r.kind==='shingle'?'shingle':'metal');
+    D.jobs.push(j); save(); location.replace('#/job/'+j.id+'/'+(j.type==='siding'?'siding':'setup')); return;
+  }
+  R=r;
+  if(R.v==='job'){
+    const j=getJob(R.id); if(!j){location.replace('#/');return;}
+    if(R.sub==='roof'){ if(!(num(j.L)>0)) openKp(j,'L'); else if(!(num(j.W)>0)) openKp(j,'W'); }
+    if(R.sub==='cut'){ const s=cutSets(j); if(s&&!s.find(x=>x.key===ui.set)) ui.set=s[0].key; }
+  }
+  render(); window.scrollTo(0,0);
+}
+function render(){
+  const j=R.v==='job'?getJob(R.id):null; let h='';
+  if(R.v==='settings') h=vSettings();
+  else if(R.v==='job'&&j){
+    const sub=R.sub;
+    h=sub==='setup'?vSetup(j):sub==='roof'?vRoof(j):sub==='report'?vReport(j):sub==='siding'?vSiding(j):sub==='cut'?vCut(j):vOrder(j);
+  } else h=vHome();
+  app.innerHTML=h+sheets(j);
+}
 
-  // ---------- import from HOVER / EagleView ----------
-  const PDF_LIB='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
-  const PDF_WORKER='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-  let sample=null, caps=null, ctl=null;
-  function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('script'));const t=setTimeout(()=>rej(new Error('timeout')),20000);s.addEventListener('load',()=>clearTimeout(t));document.head.append(s);});}
-  async function pdfjs(){
-    if(window.pdfjsLib) return window.pdfjsLib;
-    await loadScript(PDF_WORKER);           // runs the parser on the page (no separate worker needed)
-    await loadScript(PDF_LIB);
-    window.pdfjsLib.GlobalWorkerOptions.workerSrc=PDF_WORKER;
-    return window.pdfjsLib;
+// ---------- pieces ----------
+const hdr=(back,title,sub,right='')=>`<div class="hdr"><a class="ib" href="${back}" aria-label="Back">${I.back}</a><div class="ttl"><b>${title}</b><span>${sub}</span></div>${right}</div>`;
+const tabbar=cur=>`<nav class="tabbar" aria-label="Main"><a href="#/"${cur==='home'?' aria-current="page"':''}>${I.home}Jobs</a><a href="#/settings"${cur==='settings'?' aria-current="page"':''}>${I.gear}Settings</a></nav>`;
+const fld=(k,label,u,attr='data-k',val)=>`<label class="fld num"><span>${label}</span><div class="u" data-u="${u}"><input type="number" inputmode="decimal" step="any" min="0" ${attr}="${k}" value="${val}" placeholder="0"></div></label>`;
+const segBtns=(k,cur,opts,act='set')=>`<div class="seg" role="group">${opts.map(([v,l])=>`<button data-act="${act}" data-k="${k}" data-v="${v}" aria-pressed="${String(cur)===String(v)}">${l}</button>`).join('')}</div>`;
+function stepper(act,val,label,sub){
+  return `<div class="stepper"><button data-act="${act}" data-v="-1" aria-label="Less ${label}">${I.minus}</button><div class="v mono" aria-live="polite">${val}<small>${sub}</small></div><button data-act="${act}" data-v="1" aria-label="More ${label}">${I.plus('currentColor',28)}</button></div>`;
+}
+function pitchChips(cur,act){return `<div class="chips">${[2,3,4,5,6,7,8,9,10,12].map(p=>`<button data-act="${act}" data-v="${p}" aria-pressed="${num(cur)===p}">${p}/12</button>`).join('')}</div>`;}
+function dropHtml(){
+  if(!IMP.on) return '';
+  return `<button class="drop" data-act="import"${IMP.busy?' aria-disabled="true"':''}>${I.upload}<span><b>${IMP.busy?'Reading the report…':'Drop in a report'}</b><span class="${IMP.cls}">${esc(IMP.msg||'EagleView or HOVER PDF — fills it all in')}</span></span></button>${IMP.busy?'<button class="link" data-act="impStop">Stop</button>':''}`;
+}
+
+// ---------- screens ----------
+function vHome(){
+  const jobs=[...D.jobs].sort((a,b)=>b.updated-a.updated);
+  const rows=jobs.map(j=>{const ok=measured(j);
+    return `<a class="jobrow" href="#/job/${j.id}/${ok?'order':(j.type==='roof'&&j.shape!=='report'&&!num(j.L)&&!num(j.W)?'setup':editSub(j))}"><span class="thumb bp">${mini(kindOf(j),'#BFD7F5')}</span><span class="ttl"><b>${esc(j.name||'Untitled job')}</b><span>${esc(desc(j))}</span></span><span class="st${ok?' ok':''}">${ok?'Ready':'Draft'}</span></a>`;}).join('');
+  return `<div class="scr">
+    <div class="hdr"><h1>Jobs</h1></div>
+    <a class="newjob bp" href="#/new/roof"><span><b>New metal roof</b><span>Draw it, punch in the numbers</span></span><span class="plus">${I.plus('#0D2B4A')}</span></a>
+    <div class="g2"><a class="tile" href="#/new/siding">${I.siding}<span>Hardie siding</span></a><a class="tile" href="#/new/shingle">${I.roof}<span>Shingle roof</span></a></div>
+    ${dropHtml()}
+    <div class="lbl">Recent</div>
+    <div class="card">${rows||'<div class="empty"><b>No jobs yet.</b><br>Start one above and it shows up here.</div>'}</div>
+  </div>${tabbar('home')}`;
+}
+
+function vSetup(j){
+  const metal=j.mat==='metal',next=j.shape==='report'?'report':'roof';
+  const panels=PANELS.map(p=>`<button class="opt" data-act="set" data-k="panel" data-v="${p[0]}" aria-pressed="${j.panel===p[0]}"><b>${p[1]}</b><span>${p[2]}</span></button>`).join('');
+  const shapes=['gable','hip','report'].map(k=>{const on=j.shape===k;return `<button class="shape${on?' bp':''}" data-act="set" data-k="shape" data-v="${k}" aria-pressed="${on}">${mini(k,on?'#BFD7F5':'#0D2B4A',56,43)}<span>${SHAPE[k]}</span></button>`;}).join('');
+  return `<div class="scr">
+    ${hdr('#/','Job setup',metal?'Metal roof':'Shingle roof')}
+    <label class="fld"><span>Job name</span><input type="text" data-k="name" value="${esc(j.name)}" placeholder="Customer or address" autocomplete="off"></label>
+    <div class="lbl">Material</div>
+    ${segBtns('mat',j.mat,[['metal','Metal'],['shingle','Shingles']])}
+    ${metal?`<div class="lbl">Panel</div><div class="g2 tight">${panels}</div>
+      ${fld('over','Panel runs past the eave','in','data-k',num(j.over))}`
+      :`<div class="lbl">Nails per shingle</div>${segBtns('nails',num(j.nails)||4,[[4,'4 · standard'],[6,'6 · high wind']])}`}
+    <div class="lbl">Roof shape</div><div class="g3">${shapes}</div>
+    ${j.shape!=='report'?`<div class="lbl">Pitch</div>${stepper('pitch',num(j.pitch)+'/12','pitch','rise in 12')}${pitchChips(j.pitch,'pitchTo')}`:''}
+    <div class="lbl">Waste</div>${stepper('waste',wasteOf(j)+'%','waste',j.waste==null?'normal for '+SHAPE[j.shape].toLowerCase():'set by you')}
+    ${j.waste!=null?'<button class="link" data-act="wasteAuto">Use the normal waste</button>':''}
+    <div class="grow"></div>
+    <a class="btn" href="#/job/${j.id}/${next}">${j.shape==='report'?'Next: enter the report':'Next: measure the roof'} ${I.arrow}</a>
+    <button class="link warn" data-act="del">Delete this job</button>
+  </div>`;
+}
+
+function roofDia(j){
+  const L=num(j.L),W=num(j.W),hip=j.shape==='hip';
+  const asp=clamp(L>0&&W>0?W/L:.7,.4,.72);
+  const rw=270,rh=Math.round(rw*asp),x0=20,x1=x0+rw,y0=Math.round((250-rh)/2),y1=y0+rh,ym=(y0+y1)/2,cx=(x0+x1)/2;
+  const act=ui.kp?ui.kp.k:'';
+  let s=`<rect x="${x0}" y="${y0}" width="${rw}" height="${rh}" stroke="#BFD7F5" stroke-width="2.5"/>`;
+  if(hip){const r=rh/2;
+    s+=`<path d="M${x0} ${y0}L${x0+r} ${ym}M${x1} ${y0}L${x1-r} ${ym}M${x1} ${y1}L${x1-r} ${ym}M${x0} ${y1}L${x0+r} ${ym}" stroke="#BFD7F5" stroke-width="2" stroke-dasharray="6 5"/><path d="M${x0+r} ${ym}H${x1-r}" stroke="#BFD7F5" stroke-width="2.5"/>`;
+    if(L>0&&W>0&&Math.abs(L-W)>0.01) s+=`<text x="${cx}" y="${ym+20}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="13" fill="#9FB8D6">ridge ${esc(fmtFt(Math.abs(L-W)))}</text>`;
+  } else s+=`<path d="M${x0} ${ym}H${x1}" stroke="#BFD7F5" stroke-width="2.5"/><text x="${cx}" y="${ym-8}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="13" fill="#9FB8D6">ridge</text>`;
+  if(act==='L') s+=`<path d="M${x0} ${y1}H${x1}" stroke="#FFC93C" stroke-width="6" stroke-linecap="round"/>`;
+  if(act==='W') s+=`<path d="M${x1} ${y0}V${y1}" stroke="#FFC93C" stroke-width="6" stroke-linecap="round"/>`;
+  s+=`<g font-family="IBM Plex Mono,monospace" font-size="14" fill="#9FB8D6" text-anchor="middle"><text x="${cx}" y="${y0+22}">C = A</text><text x="${x0+34}" y="${ym+5}">D = B</text></g>`;
+  const lab=(k,t,x,y)=>`<button class="sl ${act===k?'on':(num(j[k])>0?'':'q')}" style="left:${(x/3.5).toFixed(2)}%;top:${(y/2.5).toFixed(2)}%" data-act="kpOpen" data-v="${k}" aria-label="Side ${t}">${t} ${num(j[k])>0?esc(fmtFt(num(j[k]))):'?'}</button>`;
+  return `<div class="dia bp">${sv(350,250,'0 0 350 250',s)}${lab('L','A',cx,y1)}${lab('W','B',x1,ym)}</div>`;
+}
+function vRoof(j){
+  const hip=j.shape==='hip',L=num(j.L),W=num(j.W),ok=L>0&&W>0;
+  const row=(k,t,label,hint)=>`<button class="mrow" data-act="kpOpen" data-v="${k}"><span class="k"><span class="tag">${t}</span><span><b>${label}</b><i>${hint}</i></span></span>${num(j[k])>0?`<span class="v">${esc(fmtFt(num(j[k])))}</span>`:'<span class="v q">Tap to enter</span>'}</button>`;
+  return `<div class="scr">
+    ${hdr('#/job/'+j.id+'/setup',esc(j.name||SHAPE[j.shape]+' roof'),SHAPE[j.shape]+' roof · '+((L>0)+(W>0))+' of 2 measured',`<button class="pill mono" data-act="pitchOpen" aria-label="Pitch ${num(j.pitch)} in 12. Change">${num(j.pitch)}/12</button>`)}
+    ${roofDia(j)}
+    <div class="card">${row('L','A',hip?'Side A':'Eave side','Along the eave, drip edge to drip edge')}${row('W','B',hip?'Side B':'Gable end','Drip edge to drip edge')}</div>
+    ${fld('extra','Porch or dormer area (if any)','ft²','data-k',num(j.extra)||'')}
+    <div class="grow"></div>
+    <a class="btn" href="#/job/${j.id}/order"${ok?'':' aria-disabled="true" tabindex="-1"'}>See the order list ${I.arrow}</a>
+  </div>`;
+}
+function vReport(j){
+  const r=j.rep,fr=(k,l,u)=>fld('rep.'+k,l,u,'data-k',num(r[k])||'');
+  return `<div class="scr">
+    ${hdr('#/job/'+j.id+'/setup',esc(j.name||'Roof from report'),'Numbers from EagleView or HOVER')}
+    ${dropHtml()}
+    ${fr('a','Total roof area','ft²')}
+    <div class="lbl">Main pitch</div>${stepper('rpitch',(num(r.p)||6)+'/12','pitch','rise in 12')}
+    <div class="g2">${fr('e','Eaves','ft')}${fr('r','Rakes','ft')}${fr('ri','Ridges','ft')}${fr('h','Hips','ft')}${fr('v','Valleys','ft')}</div>
+    <div class="grow"></div>
+    <a class="btn" href="#/job/${j.id}/order">See the order list ${I.arrow}</a>
+  </div>`;
+}
+function vSiding(j){
+  const s=j.sd,rep=s.src==='report',F=(k,l,u)=>fld('sd.'+k,l,u,'data-k',num(s[k])||'');
+  const planks=PLANKS.map(p=>`<button class="opt" data-act="set" data-k="sd.pX" data-v="${p[0]}" data-n="1" aria-pressed="${num(s.pX)===p[0]}"><b>${p[1]}</b><span>${p[2]}</span></button>`).join('');
+  return `<div class="scr">
+    ${hdr('#/',esc(j.name||'Hardie siding'),'Hardie siding')}
+    <label class="fld"><span>Job name</span><input type="text" data-k="name" value="${esc(j.name)}" placeholder="Customer or address" autocomplete="off"></label>
+    ${segBtns('sd.src',s.src,[['walls','Measure walls'],['report','From report']])}
+    ${rep?`${F('tA','Siding area, openings already out','ft²')}<div class="g2">${F('tOC','Outside corners','ft')}${F('tIC','Inside corners','ft')}${F('tOT','Window and door trim','ft')}</div>`
+    :`<div class="lbl">Walls</div><div class="g2">${F('L','All walls added up','ft')}${F('H','Wall height','ft')}</div>
+      <div class="lbl">Gables</div><div class="g3">${F('gN','How many','')}${F('gW','Width','ft')}${F('gH','Height','ft')}</div>
+      <div class="lbl">Openings</div><div class="g3">${F('oW','Windows','')}${F('oD','Doors','')}${F('oG','Garage','')}</div>
+      <div class="g2">${F('oWs','Average window','ft²')}${F('sC','Outside corners','')}</div>
+      <div class="lbl">Garage door size</div>${segBtns('sd.oGs',s.oGs,[['9x7','9 × 7'],['16x7','16 × 7']])}`}
+    <div class="lbl">Plank</div><div class="g3">${planks}</div>
+    ${F('waste','Waste','%')}
+    <div class="grow"></div>
+    <a class="btn" href="#/job/${j.id}/order">See the order list ${I.arrow}</a>
+    <button class="link warn" data-act="del">Delete this job</button>
+  </div>`;
+}
+function heroSvg(j){
+  const k=kindOf(j);
+  if(k==='hip') return sv(96,70,'0 0 96 70','<rect x="2" y="2" width="92" height="66" stroke="#BFD7F5" stroke-width="2"/><path d="M2 2l33 33M94 2L61 35M94 68L61 35M2 68l33-33" stroke="#BFD7F5" stroke-width="1.75" stroke-dasharray="4 3"/><path d="M35 35h26" stroke="#FFC93C" stroke-width="3" stroke-linecap="round"/>');
+  if(k==='gable') return sv(96,70,'0 0 96 70','<rect x="2" y="2" width="92" height="66" stroke="#BFD7F5" stroke-width="2"/><path d="M2 35h92" stroke="#FFC93C" stroke-width="3" stroke-linecap="round"/>');
+  return mini(k,'#BFD7F5',80,61);
+}
+function vOrder(j){
+  const ok=measured(j),sid=j.type==='siding',edit='#/job/'+j.id+'/'+editSub(j);
+  const top=hdr('#/',esc(j.name||'Untitled job'),esc(desc(j)),`<a class="pill" href="${edit}">Edit</a>`);
+  const seg=hasCut(j)?`<div class="seg"><a aria-current="page" href="#/job/${j.id}/order">Order</a><a href="#/job/${j.id}/cut">Cut list</a></div>`:'';
+  if(!ok) return `<div class="scr">${top}${seg}<div class="card empty"><b>No measurements yet.</b><br>Put them in and the order fills itself out.</div><a class="btn" href="${edit}">Add the measurements ${I.arrow}</a></div>`;
+  const c=sid?sidingCalc(j):roofCalc(j);
+  const big=sid?`<b>${f(c.planks)}</b><span>planks</span>`:`<b>${f(c.sq,1)}</b><span>squares</span>`;
+  const list=`<div class="card ol">${c.rows.map(r=>`<div class="r"><span><b>${esc(r.n)}</b><span>${esc(r.s)}</span></span><span class="q">${esc(r.q)}</span></div>`).join('')}</div>`;
+  const lens=c.lengths?`<div class="lbl">Panel lengths to order</div><div class="g2 tight">${c.lengths.map(x=>`<div class="lc"><span>${esc(fmtIn(x.len))}</span><b>×${x.qty}</b></div>`).join('')}</div>
+    <p class="hint">${j.shape==='hip'?'Hip pieces are '+fmtW(num(D.set.hipExtra))+' over the long point. ':''}Rounded up to the inch.</p>`:'';
+  const cost=!sid?(c.cost?`<div class="lbl">Price</div><div class="card ol">${c.cost.rows.map(r=>`<div class="r"><span><b>${r[0]}</b></span><span class="q">${money(r[1])}</span></div>`).join('')}<div class="r tot"><span><b>Material total</b>${c.cost.ss?'<span>clips not priced</span>':''}</span><span class="q">${money(c.cost.total)}</span></div></div>`
+    :(j.mat==='metal'?`<a class="link" href="#/settings">Add your prices to see the cost</a>`:'')):'';
+  return `<div class="scr">${top}${seg}
+    <div class="hero bp"><div><div class="big">${big}</div><p>${esc(c.sub)}</p></div>${heroSvg(j)}</div>
+    ${list}${lens}${cost}
+    ${c.note?`<p class="hint">${esc(c.note)}</p>`:''}
+    <div class="grow"></div>
+    <button class="btn" data-act="shareOrder">${I.send}Send to supplier</button>
+  </div>`;
+}
+function mapSvg(s){
+  const E=s.E,R=s.R,top=22,bot=166,sx=330/E,sy=(bot-top)/R,ox=10;
+  const X=x=>(ox+x*sx).toFixed(1),hgt=x=>s.hips?Math.min(x,E-x,R):R,Y=x=>(bot-hgt(x)*sy).toFixed(1);
+  const pk=Math.min(R,E/2);
+  let shape,zones='',hipL='';
+  if(!s.hips) shape=`M${X(0)} ${bot}V${top}H${X(E)}V${bot}Z`;
+  else{
+    shape=E/2<=R+1e-6?`M${X(0)} ${bot}L${X(E/2)} ${Y(E/2)}L${X(E)} ${bot}Z`:`M${X(0)} ${bot}L${X(R)} ${top}H${X(E-R)}L${X(E)} ${bot}Z`;
+    zones=`<path d="M${X(0)} ${bot}L${X(pk)} ${Y(pk)}V${bot}ZM${X(E)} ${bot}L${X(E-pk)} ${Y(E-pk)}V${bot}Z" fill="#FFC93C" fill-opacity="0.22"/>`;
+    hipL=`<path d="M${X(0)} ${bot}L${X(pk)} ${Y(pk)}M${X(E)} ${bot}L${X(E-pk)} ${Y(E-pk)}" stroke="#FFC93C" stroke-width="3" stroke-linecap="round"/>`;
   }
-  async function readPdf(file,maxImgs){
-    const lib=await pdfjs();
-    const doc=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false,disableFontFace:true}).promise;
-    let text='';
-    const pages=Math.min(doc.numPages,40);
-    for(let i=1;i<=pages;i++){
-      const pg=await doc.getPage(i); const tc=await pg.getTextContent();
-      text+='\n--- Page '+i+' ---\n'+tc.items.map(t=>t.str+(t.hasEOL?'\n':' ')).join('');
-      if(text.length>120000) break;
-    }
-    if(text.replace(/\s|---|Page \d+/g,'').length>400) return {text,images:[]};
-    // scanned PDF: render the first pages as pictures instead
-    const imgs=[];
-    for(let i=1;i<=Math.min(doc.numPages,maxImgs);i++){
-      const pg=await doc.getPage(i); const v1=pg.getViewport({scale:1}); const vp=pg.getViewport({scale:1400/v1.width});
-      const c=document.createElement('canvas'); c.width=vp.width; c.height=vp.height;
-      await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
-      imgs.push(await new Promise(r=>c.toBlob(r,'image/jpeg',0.85)));
-    }
-    return {text:'',images:imgs};
+  let lines='';for(let i=1;i<s.n;i++){const x=i*s.cov;lines+=`M${X(x)} ${bot}V${Y(x)}`;}
+  const pw=s.cov*sx,step=pw>=13?1:Math.ceil(13/pw),fs=Math.min(13,Math.max(9,pw*.62));
+  let nums='';for(const p of s.panels){if((p.n-1)%step&&p.n!==s.n)continue;const xc=Math.min(E,(p.n-.5)*s.cov);nums+=`<text x="${X(xc)}" y="${bot-6}">${p.n}</text>`;}
+  return sv(350,200,'0 0 350 200',`${zones}<path d="${lines}" stroke="#BFD7F5" stroke-width="1.25"/><path d="${shape}" stroke="#BFD7F5" stroke-width="2.5" stroke-linejoin="round"/>${hipL}<g font-family="IBM Plex Mono,monospace" font-size="${fs.toFixed(1)}" font-weight="600" fill="#EAF2FF" text-anchor="middle">${nums}</g><text x="175" y="190" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="13" fill="#9FB8D6">eave ${esc(fmtIn(E))} · start at the left corner</text>`,'role="img"').replace('aria-hidden="true"',`aria-label="Panel map: ${s.n} panels along a ${esc(fmtIn(E))} eave"`);
+}
+function vCut(j){
+  const sets=cutSets(j),edit='#/job/'+j.id+'/'+editSub(j);
+  const top=hdr('#/',esc(j.name||'Untitled job'),num(j.pitch)+'/12 · '+j.panel.split('|')[0]+'" panels',`<a class="pill" href="${edit}">Edit</a>`);
+  const seg=`<div class="seg"><a href="#/job/${j.id}/order">Order</a><a aria-current="page" href="#/job/${j.id}/cut">Cut list</a></div>`;
+  if(!sets) return `<div class="scr">${top}${seg}<div class="card empty"><b>No measurements yet.</b><br>Measure the roof and the cut list fills in.</div><a class="btn" href="${edit}">Measure the roof ${I.arrow}</a></div>`;
+  const s=sets.find(x=>x.key===ui.set)||sets[0];
+  const done=s.groups.filter(g=>j.done[s.key+':'+g.key]).length;
+  const tabs=sets.length>1?`<div class="sides">${sets.map(x=>`<button data-act="side" data-v="${x.key}" aria-pressed="${x===s}">${x.label}</button>`).join('')}</div>`:'';
+  const cells=s.groups.map(g=>{const k=s.key+':'+g.key,d=!!j.done[k];
+    return `<button class="cell${g.hip?'':' full'}" data-act="cut" data-v="${esc(k)}" aria-pressed="${d}"><span class="n">${g.nums.length*s.sets} pcs · ${g.hip?'hip cut':'square'}</span><span class="len">${esc(fmtIn(g.cut))}</span><span class="ty">${grpLabel(g)} each side${g.rip?' · rip to '+esc(fmtW(g.rip))+' wide':''}</span>${d?`<span class="ck">${I.check}</span>`:''}</button>`;}).join('');
+  return `<div class="scr">${top}${seg}${tabs}
+    <div class="map bp">${mapSvg(s)}</div>
+    <div class="prog"><b>${done} of ${s.groups.length} cut</b>${done?'<button class="link" data-act="cutReset">Start over</button>':'<span class="hint" style="margin:0">Tap a piece when it’s cut</span>'}</div>
+    <div class="g2 tight">${cells}</div>
+    <p class="hint">Cut 2 sets: one for each side. Lengths include ${esc(fmtW(num(j.over)))} past the eave.${s.hips?' Hip pieces are to the long point.':''}</p>
+    <div class="grow"></div>
+    <button class="btn" data-act="shareCut">${I.msg}Text cut list to ground guy</button>
+  </div>`;
+}
+function vSettings(){
+  const S=D.set,F=(k,l,u)=>fld(k,l,u,'data-s',esc(S[k]));
+  return `<div class="scr">
+    <div class="hdr"><h1>Settings</h1></div>
+    <div class="lbl">My prices</div><p class="hint">What your supplier charges. Every metal order then shows a material cost.</p>
+    <div class="g2">${F('prPanel','Panel','$/ft')}${F('prTrim','Trim','$/ft')}${F('prScrew','Screws','$/bag')}</div>
+    <div class="lbl">Cut list</div>${F('hipExtra','Order hip pieces longer by','in')}
+    <div class="lbl">Metal</div><div class="g2">${F('cTrim','Trim piece length','ft')}${F('cScrew','Screws per square','')}</div>
+    <div class="lbl">Underlayment</div><div class="g2">${F('cUnder','Squares per roll','sq')}${F('cIce','Ice and water roll','ft')}${F('cIceRows','Ice and water rows','')}</div>
+    <div class="lbl">Shingles</div><div class="g2">${F('cStart','Starter per bundle','ft')}${F('cRidge','Ridge cap per bundle','ft')}${F('cNails','Nails per box','')}</div>
+  </div>${tabbar('settings')}`;
+}
+
+// ---------- keypad + pitch sheets ----------
+function openKp(j,k){
+  const v=num(j[k]),e=Math.round(v*96);
+  ui.kp={k,ft:v?String(Math.floor(e/96)):'',inch:v?String(Math.floor((e%96)/8)):'',fr:v?e%8:0,f:'ft',fresh:true};
+}
+function kpKey(v){
+  const k=ui.kp,j=getJob(R.id); if(!k||!j) return;
+  if(/^\d$/.test(v)){
+    if(k.fresh){ if(k.f==='ft'){k.ft='';k.inch='';k.fr=0;} else {k.inch='';k.fr=0;} k.fresh=false; }
+    if(k.f==='ft'){ if(k.ft.length<3) k.ft=(k.ft==='0'?'':k.ft)+v; }
+    else { let s=(k.inch==='0'?'':k.inch)+v; if(+s>11) s=v; k.inch=s; }
+  } else if(v==='del'){ k.fresh=false;
+    if(k.f==='in'){ if(k.fr) k.fr=0; else if(k.inch) k.inch=k.inch.slice(0,-1); else k.f='ft'; }
+    else k.ft=k.ft.slice(0,-1);
+  } else if(v==='ft'||v==='in'){ k.f=v; }
+  else if(v==='swap'){ k.f=k.f==='ft'?'in':'ft'; }
+  else if(v[0]==='q'){ const fr=+v.slice(1)*2; if(k.fresh&&k.f==='ft'){} k.fresh=false; k.fr=k.fr===fr?0:fr; k.f='in'; }
+  else if(v==='done'){
+    j[k.k]=Math.round((num(k.ft)+(num(k.inch)+k.fr/8)/12)*96)/96; touch(j);
+    if(k.k==='L'&&!(num(j.W)>0)) openKp(j,'W'); else ui.kp=null;
   }
-  const PROMPT=`You are reading a roofing and/or siding measurement report from HOVER or EagleView (a contractor's takeoff report). The report text and/or images are provided.
+  render();
+}
+function sheets(j){
+  if(!j) return '';
+  if(ui.kp){
+    const k=ui.kp,isL=k.k==='L',hip=j.shape==='hip';
+    const title=isL?(hip?'Side A':'Eave side'):(hip?'Side B':'Gable end');
+    const K=(v,l,c='',a='')=>`<button class="${c}" data-act="kp" data-v="${v}"${a?` aria-label="${a}"`:''}>${l}</button>`;
+    const keys=K(1,1)+K(2,2)+K(3,3)+K('del',I.del,'fn','Delete')+K(4,4)+K(5,5)+K(6,6)+K('q1','¼','','one quarter inch')+K(7,7)+K(8,8)+K(9,9)+K('q2','½','','one half inch')+K('swap',k.f==='ft'?'Inches':'Feet','fn')+K(0,0)+K('q3','¾','','three quarter inch')+K('done','Done','go');
+    return `<div class="scrim" data-act="close"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="${title} length">
+      <div class="sh-h"><div><b>${title} length</b><span>Drip edge to drip edge</span></div><button class="pill soft" data-act="close">Cancel</button></div>
+      <div class="g2 tight"><button class="kbx${k.f==='ft'?' on':''}" data-act="kp" data-v="ft" aria-label="Feet"><span class="mono">${esc(k.ft||'0')}</span><i>ft</i></button><button class="kbx${k.f==='in'?' on':''}" data-act="kp" data-v="in" aria-label="Inches"><span class="mono">${esc((k.inch||'0')+FR[k.fr])}</span><i>in</i></button></div>
+      <div class="keys">${keys}</div></div>`;
+  }
+  if(ui.pitch){
+    return `<div class="scrim" data-act="close"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="Roof pitch">
+      <div class="sh-h"><div><b>Roof pitch</b><span>Rise in 12</span></div><button class="pill soft" data-act="close">Done</button></div>
+      ${stepper('pitch',num(j.pitch)+'/12','pitch','rise in 12')}${pitchChips(j.pitch,'pitchTo')}</div>`;
+  }
+  return '';
+}
+
+// ---------- events ----------
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-act]'); if(!t) return;
+  const a=t.dataset.act,v=t.dataset.v,j=R.v==='job'?getJob(R.id):null;
+  switch(a){
+    case 'set': if(!j)return; setPath(j,t.dataset.k,t.dataset.n?num(v):v); touch(j); break;
+    case 'pitch': j.pitch=clamp(num(j.pitch)+(+v),1,24); touch(j); break;
+    case 'pitchTo': j.pitch=+v; touch(j); break;
+    case 'rpitch': j.rep.p=clamp((num(j.rep.p)||6)+(+v),1,24); touch(j); break;
+    case 'pitchOpen': ui.pitch=true; break;
+    case 'waste': j.waste=clamp(wasteOf(j)+(+v),0,40); touch(j); break;
+    case 'wasteAuto': j.waste=null; touch(j); break;
+    case 'close': ui.kp=null; ui.pitch=null; break;
+    case 'kpOpen': openKp(j,v); break;
+    case 'kp': kpKey(v); return;
+    case 'side': ui.set=v; break;
+    case 'cut': if(j.done[v]) delete j.done[v]; else j.done[v]=1; touch(j); break;
+    case 'cutReset': {const p=ui.set+':';for(const k of Object.keys(j.done)) if(k.startsWith(p)) delete j.done[k]; touch(j); break;}
+    case 'shareOrder': share(orderText(j),(j.name||'Job')+' order'); return;
+    case 'shareCut': share(cutText(j),(j.name||'Job')+' cut list'); return;
+    case 'import': $('#impFile').click(); return;
+    case 'impStop': if(IMP.ctl) IMP.ctl.abort(); return;
+    case 'del': if(confirm('Delete this job? This can’t be undone.')){ D.jobs=D.jobs.filter(x=>x!==j); save(); location.hash='#/'; } return;
+    default: return;
+  }
+  render();
+});
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset.k&&R.v==='job'){const j=getJob(R.id); if(j){setPath(j,t.dataset.k,t.value); touch(j);}}
+  else if(t.dataset.s){D.set[t.dataset.s]=t.value; save();}
+});
+document.addEventListener('focusin',e=>{if(e.target.matches('input[type=number]'))setTimeout(()=>{try{e.target.select();}catch(_){}},0);});
+document.addEventListener('keydown',e=>{
+  if(!ui.kp&&!ui.pitch) return;
+  if(e.key==='Escape'){ui.kp=null;ui.pitch=null;render();return;}
+  if(!ui.kp||e.metaKey||e.ctrlKey) return;
+  const m={'Backspace':'del','Enter':'done',"'":'ft','"':'in',' ':'swap'};
+  if(/^\d$/.test(e.key)){e.preventDefault();kpKey(e.key);} else if(m[e.key]){e.preventDefault();kpKey(m[e.key]);}
+});
+window.addEventListener('hashchange',route);
+
+// ---------- HOVER / EagleView import (works when the page runs inside Claude) ----------
+const IMP={on:false,busy:false,msg:'',cls:'',caps:null,sample:null,ctl:null};
+const PDF_LIB='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+const PDF_WORKER='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;const t=setTimeout(()=>rej(new Error('timeout')),20000);s.onload=()=>{clearTimeout(t);res();};s.onerror=()=>{clearTimeout(t);rej(new Error('script'));};document.head.append(s);});}
+async function pdfjs(){
+  if(window.pdfjsLib) return window.pdfjsLib;
+  await loadScript(PDF_WORKER); await loadScript(PDF_LIB);
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc=PDF_WORKER; return window.pdfjsLib;
+}
+async function readPdf(file,maxImgs){
+  const lib=await pdfjs();
+  const doc=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false,disableFontFace:true}).promise;
+  let text='';
+  for(let i=1;i<=Math.min(doc.numPages,40);i++){
+    const pg=await doc.getPage(i),tc=await pg.getTextContent();
+    text+='\n--- Page '+i+' ---\n'+tc.items.map(t=>t.str+(t.hasEOL?'\n':' ')).join('');
+    if(text.length>120000) break;
+  }
+  if(text.replace(/\s|---|Page \d+/g,'').length>400) return {text,images:[]};
+  const imgs=[];
+  for(let i=1;i<=Math.min(doc.numPages,maxImgs);i++){
+    const pg=await doc.getPage(i),v1=pg.getViewport({scale:1}),vp=pg.getViewport({scale:1400/v1.width});
+    const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
+    await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+    imgs.push(await new Promise(r=>c.toBlob(r,'image/jpeg',0.85)));
+  }
+  return {text:'',images:imgs};
+}
+const PROMPT=`You are reading a roofing and/or siding measurement report from HOVER or EagleView (a contractor's takeoff report). The report text and/or images are provided.
 Extract the measurements and reply with ONLY one JSON object in exactly this shape (numbers only, no units, null when the report does not give it):
 {"source":"HOVER"|"EagleView"|"other","roof":{"total_area_sqft":n,"pitch":n,"eaves_ft":n,"rakes_ft":n,"ridges_ft":n,"hips_ft":n,"valleys_ft":n,"suggested_waste_pct":n},"siding":{"siding_area_sqft":n,"outside_corners_ft":n,"inside_corners_ft":n,"opening_trim_ft":n},"notes":"one short sentence about anything unusual"}
 Rules:
@@ -515,88 +782,81 @@ Rules:
 - If a waste table is shown, suggested_waste_pct is the report's suggested waste percent.
 - siding.siding_area_sqft is the total wall area to be sided (facades plus gables) with openings removed; if only a gross area and an openings area are given, subtract them. opening_trim_ft is the total perimeter of windows and doors if given.
 - Set the whole "roof" or "siding" object's fields to null if that part is not in the report. Do not guess numbers that are not in the report.`;
+function errMsg(code){
+  switch(code){
+    case 'not_granted': return 'Import needs your OK to use Claude. Reload the page and allow it.';
+    case 'rate_limited': return 'Too many requests right now. Try again in a minute.';
+    case 'invalid_json': case 'empty_completion': case 'refused': return 'Couldn’t find measurements in that. Try the full PDF or a clear screenshot of the summary page.';
+    case 'image_rejected': return 'That picture couldn’t be read. Use a PNG or JPEG screenshot.';
+    case 'images_unavailable': return 'Pictures aren’t supported here. Use the PDF report instead.';
+    case 'prompt_too_large': return 'That report is too big. Try just the summary pages.';
+    case 'session_expired': return 'Your session expired. Reload the page and try again.';
+    case 'pdf': return 'Couldn’t open that PDF here. Screenshot the summary page and import that.';
+    case 'cancelled': return 'Stopped.';
+    default: return 'Something went wrong reading the report. Try again.';
+  }
+}
+function setImp(msg,cls,busy){IMP.msg=msg;IMP.cls=cls||'';if(busy!=null)IMP.busy=busy;render();}
+function applyImport(d){
+  const r=(d&&d.roof)||{},s=(d&&d.siding)||{},pos=v=>v!=null&&isFinite(+v)&&+v>0?Math.round(+v*10)/10:0;
+  const anyRoof=['total_area_sqft','eaves_ft','rakes_ft','ridges_ft','hips_ft','valleys_ft'].some(k=>+r[k]>0),anySide=+s.siding_area_sqft>0;
+  if(!anyRoof&&!anySide) throw {code:'invalid_json'};
+  const src=d.source&&d.source!=='other'?d.source:'Report'; let first=null;
+  if(anyRoof){
+    let j=(R.v==='job'&&R.sub==='report')?getJob(R.id):null;
+    if(!j){j=newJob('roof','metal');j.name=src+' roof';D.jobs.push(j);}
+    j.shape='report';
+    j.rep={a:pos(r.total_area_sqft),p:r.pitch>0?clamp(Math.round(r.pitch),1,24):6,e:pos(r.eaves_ft),r:pos(r.rakes_ft),ri:pos(r.ridges_ft),h:pos(r.hips_ft),v:pos(r.valleys_ft)};
+    if(r.suggested_waste_pct>0&&r.suggested_waste_pct<40) j.waste=+r.suggested_waste_pct;
+    touch(j); first=j;
+  }
+  if(anySide){
+    const j=newJob('siding'); j.name=src+' siding'; j.sd.src='report';
+    j.sd.tA=pos(s.siding_area_sqft); j.sd.tOC=pos(s.outside_corners_ft); j.sd.tIC=pos(s.inside_corners_ft); j.sd.tOT=pos(s.opening_trim_ft);
+    D.jobs.push(j); touch(j); first=first||j;
+  }
+  IMP.busy=false; IMP.msg='Filled in from '+src+'. Check it against the report.'+(d.notes?' '+String(d.notes).slice(0,160):''); IMP.cls='ok';
+  const target='#/job/'+first.id+'/'+(first.type==='roof'?'report':'siding');
+  if(location.hash===target) render(); else location.hash=target;
+}
+async function runImport(files){
+  if(!files.length||!IMP.sample||IMP.busy) return;
+  IMP.ctl=new AbortController(); setImp('Got '+files.map(x=>x.name||'file').join(', ')+'. Working on it…','',true);
+  try{
+    const maxImgs=IMP.caps&&IMP.caps.images?IMP.caps.images.maxCount:0; let text='',images=[];
+    for(const file of files){
+      if(file.type==='application/pdf'||/\.pdf$/i.test(file.name)){
+        setImp('Opening '+file.name+'…','',true);
+        let r; try{r=await readPdf(file,Math.max(0,maxImgs-images.length));}catch(e){throw {code:'pdf'};}
+        text+=r.text; images=images.concat(r.images);
+      } else if(/^image\//.test(file.type)) images.push(file);
+    }
+    if(!text&&!images.length){ setImp('Pick a PDF report or a screenshot.','err',false); return; }
+    if(images.length&&!maxImgs) throw {code:'images_unavailable'};
+    images=images.slice(0,maxImgs);
+    setImp('Reading the measurements… this can take up to a minute.','',true);
+    const input=PROMPT+(text?'\n\nREPORT TEXT:\n'+text.slice(0,120000):'\n\nThe report is in the attached image'+(images.length>1?'s':'')+'.');
+    const opts={signal:IMP.ctl.signal}; if(images.length) opts.images=images;
+    applyImport(await IMP.sample.json(input,opts));
+  }catch(e){ setImp(errMsg(e&&e.code),e&&e.code==='cancelled'?'':'err',false); }
+  finally{ IMP.busy=false; $('#impFile').value=''; }
+}
+$('#impFile').addEventListener('change',()=>runImport([...$('#impFile').files]));
+document.addEventListener('dragover',e=>{if(IMP.on)e.preventDefault();});
+document.addEventListener('drop',e=>{if(!IMP.on)return;e.preventDefault();runImport([...(e.dataTransfer?e.dataTransfer.files:[])]);});
+async function initImport(){
+  try{
+    if(!window.claude||typeof window.claude.use!=='function') return;
+    IMP.sample=await window.claude.use('sample'); if(!IMP.sample) return;
+    IMP.caps=await IMP.sample.limits().catch(()=>null);
+    if(!(IMP.caps&&IMP.caps.images)) $('#impFile').accept='application/pdf,.pdf';
+    else $('#impFile').accept='application/pdf,.pdf,'+IMP.caps.images.mediaTypes.join(',');
+    IMP.on=true; render();
+  }catch(e){}
+}
 
-  function setSt(msg,cls){const s=$('impSt');s.className='st'+(cls?' '+cls:'');s.textContent=msg;}
-  function errMsg(code){
-    switch(code){
-      case 'not_granted': return 'Import needs your OK to use Claude. Reload the page and allow it when it asks.';
-      case 'rate_limited': return 'Too many requests right now. Try again in a minute.';
-      case 'invalid_json': case 'empty_completion': case 'refused': return 'Couldn\u2019t find measurements in that. Try the full PDF, or a clear screenshot of the measurement summary page.';
-      case 'image_rejected': return 'That picture couldn\u2019t be read. Use a PNG or JPEG screenshot.';
-      case 'images_unavailable': return 'Pictures aren\u2019t supported here. Use the PDF report instead.';
-      case 'prompt_too_large': return 'That report is too big to read in one go. Try just the summary pages.';
-      case 'session_expired': return 'Your session expired. Reload the page and try again.';
-      case 'pdf': return 'Couldn\u2019t open that PDF here. Screenshot the measurement summary page and import that instead.';
-      case 'no_sample': return 'Import isn\u2019t available in this view. Open the page from your Claude account in Chrome, not from a saved copy.';
-      default: return 'Something went wrong reading the report. Try again.';
-    }
-  }
-  function errFull(e){const code=(e&&e.code)||'unknown';const m=e&&e.message?' '+String(e.message).slice(0,120):'';return errMsg(code)+' (Error: '+code+(code==='unknown'||code==='upstream_error'?m:'')+')';}
-  function put(id,v){ if(v==null||!isFinite(+v)||+v<=0) return false; $(id).value=Math.round(+v*10)/10; return true; }
-  function apply(d){
-    const done=[]; const r=d&&d.roof||{}, s=d&&d.siding||{};
-    let roofHit=false, sideHit=false;
-    const anyRoof=['total_area_sqft','eaves_ft','rakes_ft','ridges_ft','hips_ft','valleys_ft'].some(k=>+r[k]>0);
-    if(anyRoof){ roofHit=true; if(put('qA',r.total_area_sqft)) done.push('Roof area '+f(r.total_area_sqft)+' ft²'); else done.push('No total roof area on that page. Type it in from the report summary.'); }
-    if(r.pitch>0){ const p=Math.min(18,Math.max(1,Math.round(r.pitch))); $('qP').value=p; if(roofHit)done.push('pitch '+p+'/12'); }
-    const lens=[['qE','eaves_ft','eaves'],['qR','rakes_ft','rakes'],['qRi','ridges_ft','ridges'],['qH','hips_ft','hips'],['qV','valleys_ft','valleys']];
-    const got=[]; for(const [id,k,label] of lens){ if(roofHit){ if(!put(id,r[k])) $(id).value=''; else got.push(label+' '+f(r[k])); } }
-    if(got.length) done.push(got.join(', ')+' ft');
-    if(roofHit){ st.src='report'; if(r.suggested_waste_pct>0&&r.suggested_waste_pct<40){$('rWaste').value=r.suggested_waste_pct;done.push('waste '+r.suggested_waste_pct+'% (from report)');} else syncWaste(); }
-    if(put('tA',s.siding_area_sqft)){sideHit=true;done.push('Siding area '+f(s.siding_area_sqft)+' ft²');
-      for(const [id,k] of [['tOC','outside_corners_ft'],['tIC','inside_corners_ft'],['tOT','opening_trim_ft']]){ if(!put(id,s[k])) $(id).value=''; }
-      st.ssrc='report'; }
-    if(!roofHit&&!sideHit) throw {code:'invalid_json'};
-    if(roofHit&&!sideHit) st.tab='roof'; else if(sideHit&&!roofHit) st.tab='siding';
-    show();
-    const s2=$('impSt'); s2.className='st ok'; s2.textContent='Filled in from '+(d.source&&d.source!=='other'?d.source:'the report')+'. Double-check against the report:';
-    const ul=el('ul'); for(const x of done) ul.append(el('li',null,x)); if(d.notes) ul.append(el('li',null,String(d.notes).slice(0,200))); s2.append(ul);
-  }
-  async function runImport(files){
-    if(!files.length) return;
-    if(!sample){ setSt(errMsg('no_sample'),'err'); return; }
-    setSt('Got '+files.map(x=>x.name||'file').join(', ')+'. Working on it…');
-    ctl=new AbortController(); $('impStop').classList.remove('hide'); $('impBtn').classList.add('off');
-    try{
-      const maxImgs=caps&&caps.images?caps.images.maxCount:0;
-      let text='', images=[];
-      for(const file of files){
-        if(file.type==='application/pdf'||/\.pdf$/i.test(file.name)){
-          setSt('Opening '+file.name+'…');
-          let r; try{ r=await readPdf(file,Math.max(0,maxImgs-images.length)); }catch(e){ throw {code:'pdf'}; }
-          text+=r.text; images=images.concat(r.images);
-        } else if(/^image\//.test(file.type)) images.push(file);
-      }
-      if(!text&&!images.length){ setSt('Pick a PDF report or a screenshot (PNG or JPEG).','err'); return; }
-      if(images.length&&!maxImgs) throw {code:'images_unavailable'};
-      images=images.slice(0,maxImgs);
-      setSt('Reading the measurements… this can take up to a minute.');
-      const input=PROMPT+(text?'\n\nREPORT TEXT:\n'+text.slice(0,120000):'\n\nThe report is in the attached image'+(images.length>1?'s':'')+'.');
-      const opts={signal:ctl.signal}; if(images.length) opts.images=images;
-      const data=await sample.json(input,opts);
-      apply(data);
-    }catch(e){
-      if(e&&e.code==='cancelled'){ setSt('Stopped.'); }
-      else setSt(errFull(e),'err');
-    }finally{
-      $('impStop').classList.add('hide'); $('impBtn').classList.remove('off'); $('impFile').value='';
-    }
-  }
-  $('impFile').onchange=()=>runImport([...$('impFile').files]);
-  $('impStop').onclick=()=>{ if(ctl) ctl.abort(); };
-  async function initImport(){
-    try{
-      if(!window.claude||typeof window.claude.use!=='function'){ $('imp').hidden=true; return; }
-      sample=await window.claude.use('sample');
-      if(!sample){ setSt(errMsg('no_sample'),'err'); return; }
-      caps=await sample.limits().catch(()=>null);
-      if(caps&&caps.images){ $('impFile').accept='application/pdf,.pdf,'+caps.images.mediaTypes.join(','); setSt(''); }
-      else { $('impFile').accept='application/pdf,.pdf'; $('impBtn').textContent='Choose the PDF report'; setSt('Screenshots aren\u2019t supported here, but the PDF works.'); }
-    }catch(e){ setSt(errFull(e),'err'); }
-  }
-  load(); show(); initImport();
+route(); initImport();
 })();
-
 </script>
 </body>
 </html>
