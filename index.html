@@ -221,7 +221,9 @@ const pfOf=p=>Math.sqrt(1+(p/12)**2);
 const sqUp=x=>Math.ceil(x*10-0.05)/10; // squares shown rounded up to the tenth
 const money=x=>'$'+x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const FR=['','⅛','¼','⅜','½','⅝','¾','⅞'];
-const fmtIn=i=>{const e=Math.round(i*8);const ft=Math.floor(e/96),r=e-ft*96;return ft+"' "+Math.floor(r/8)+FR[r%8]+'"';};
+const fmtIn=i=>{const e=Math.round(i*8);const ft=Math.floor(e/96),r=e-ft*96,inch=Math.floor(r/8);
+  if(!ft) return (inch||!FR[r%8]?inch:'')+FR[r%8]+'"';   // under a foot: just inches
+  return ft+"' "+inch+FR[r%8]+'"';};
 const fmtFt=x=>fmtIn(x*12);
 const fmtW=i=>{const e=Math.round(i*8),w=Math.floor(e/8);return (w||!FR[e%8]?w:'')+FR[e%8]+'"';};
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('show'),2200);}
@@ -363,10 +365,25 @@ const TPL=[
   ['rect','Rectangle',[[2,7],[10,7],[10,2],[2,2]],['eave','rake','ridge','rake']],
   ['val','Valley cut',[[1,7],[11,7],[9,4],[6,1]],['eave','valley','hip','hip']]
 ];
-const newFace=n=>({id:uid(),name:'Face '+n,pts:[],closed:false,edges:[],h:0,vh:{},start:'left',count:1});
+const newFace=n=>({id:uid(),name:'Face '+n,pts:[],closed:false,edges:[],h:0,vh:{},gaps:{},start:'left',count:1});
 const faceById=(j,id)=>(j.faces||[]).find(x=>x.id===id);
-// The main eave (the one panels are measured from) is the longest edge marked eave in the drawing.
-const eaveIdx=fc=>{let b=-1,bl=-1;const n=fc.pts.length;fc.edges.forEach((e,k)=>{if(e.t!=='eave'||!n)return;const a=fc.pts[k],c=fc.pts[(k+1)%n],l=Math.hypot(c[0]-a[0],c[1]-a[1]);if(l>bl+1e-9){bl=l;b=k;}});return b;};
+// The base edge panels are measured from: the longest edge marked eave. A face with no eave (one that sits on
+// another roof) uses its lowest level edge marked valley or wall instead, with no overhang.
+const eaveIdx=fc=>{let b=-1,bl=-1;const n=fc.pts.length;if(!n)return -1;
+  fc.edges.forEach((e,k)=>{if(e.t!=='eave')return;const a=fc.pts[k],c=fc.pts[(k+1)%n],l=Math.hypot(c[0]-a[0],c[1]-a[1]);if(l>bl+1e-9){bl=l;b=k;}});
+  if(b>=0) return b;
+  let low=-1e9;fc.edges.forEach((e,k)=>{if(e.t!=='valley'&&e.t!=='wall')return;const a=fc.pts[k],c=fc.pts[(k+1)%n];if(a[1]!==c[1])return;
+    const l=Math.abs(c[0]-a[0]);if(a[1]>low+1e-9||(Math.abs(a[1]-low)<1e-9&&l>bl)){low=a[1];bl=l;b=k;}});
+  return b;};
+// Where the eave is split by a bay or wing: pairs of corners [end of one eave piece, start of the next] along the bottom.
+function faceGaps(fc){
+  const n=fc.pts.length;if(!fc.closed||n<3)return [];
+  const top=Math.min(...fc.pts.map(p=>p[1])),ev=[];fc.edges.forEach((e,k)=>{if(e.t==='eave')ev.push(k);});
+  if(ev.length<2)return [];const out=[];
+  for(let i=0;i<ev.length;i++){const k1=ev[i],k2=ev[(i+1)%ev.length];let ok=true;
+    for(let v=(k1+1)%n;v!==k2;v=(v+1)%n){if(fc.pts[v][1]===top){ok=false;break;}}
+    if(ok&&(k1+1)%n!==k2) out.push([(k1+1)%n,k2]);}
+  return out;}
 const cornerNo=(fc,v)=>{const n=fc.pts.length,ei=Math.max(0,eaveIdx(fc));return ((v-ei+n)%n)+1;};
 const letter=(fc,k)=>{const n=fc.pts.length,ei=Math.max(0,eaveIdx(fc));return String.fromCharCode(65+((k-ei+n)%n));};
 function defaultTypes(pts){
@@ -425,7 +442,7 @@ function rank(J){
 const polyArea=P=>{let a=0;for(let i=0;i<P.length;i++){const p=P[i],q=P[(i+1)%P.length];a+=p[0]*q[1]-q[0]*p[1];}return a/2;};
 const SOLVED=new Map();
 function faceSolve(fc){
-  const key=JSON.stringify([fc.pts,fc.closed,fc.edges,fc.h,fc.vh||{}]);
+  const key=JSON.stringify([fc.pts,fc.closed,fc.edges,fc.h,fc.vh||{},fc.gaps||{}]);
   if(SOLVED.has(key)) return SOLVED.get(key);
   const out=faceSolve0(fc); if(SOLVED.size>200) SOLVED.clear(); SOLVED.set(key,out); return out;
 }
@@ -444,6 +461,8 @@ function faceSolve0(fc){
   const free=[...Array(n).keys()].filter(i=>i!==ia&&i!==ib);
   const meas=[];for(let k=0;k<n;k++) if(k!==ei&&num(fc.edges[k].len)>0) meas.push(k);
   const ridges=[];for(let k=0;k<n;k++) if(k!==ei&&fc.edges[k].t==='ridge') ridges.push(k);
+  // A gable rake runs straight up the slope, square to the eave.
+  const rakes=[];for(let k=0;k<n;k++) if(k!==ei&&fc.edges[k].t==='rake') rakes.push(k);
   const onEave=new Set();for(let k=0;k<n;k++) if(k!==ei&&fc.edges[k].t==='eave'){onEave.add(k);onEave.add((k+1)%n);}
   // Corners drawn on the top row, grouped by ridges. Eave-to-peak goes on whichever group really is the top.
   const comps=[],seen=new Set();
@@ -451,6 +470,7 @@ function faceSolve0(fc){
     for(let q=0;q<c.length;q++){const u=c[q];for(const k of ridges){const a=k,b=(k+1)%n,w=a===u?b:b===u?a:-1;if(w>=0&&top.includes(w)&&!seen.has(w)){seen.add(w);c.push(w);}}}
     comps.push(c);}
   let peaks=comps[0]||[],dm=null;
+  const GP=fc.gaps||{},gaps=faceGaps(fc),gm=gaps.filter(([a])=>num(GP[a])>0);
   const VH=fc.vh||{},vhs=Object.keys(VH).map(Number).filter(v=>v<n&&v!==ia&&v!==ib&&num(VH[v])>0);
   if(!(E>0)) return {state:'need',E:0,H,ia,ib,missing:['eave']};
   const build=x=>{const Q=S0.map(p=>p.slice());Q[ia]=[0,0];Q[ib]=[E,0];free.forEach((v,i)=>{Q[v]=[x[2*i],x[2*i+1]];});return Q;};
@@ -458,8 +478,10 @@ function faceSolve0(fc){
     for(const k of meas){const a=Q[k],b=Q[(k+1)%n];r.push(Math.hypot(b[0]-a[0],b[1]-a[1])-num(fc.edges[k].len)*12-(dm===k?0.125:0));}
     if(H>0) for(const p of peaks) r.push(Q[p][1]-H-(dm==='h'?0.125:0));
     for(const k of ridges) r.push(Q[k][1]-Q[(k+1)%n][1]);
+    for(const k of rakes) r.push(Q[k][0]-Q[(k+1)%n][0]);
     for(const v of onEave) if(v!==ia&&v!==ib) r.push(Q[v][1]);
     for(const v of vhs) r.push(Q[v][1]-num(VH[v])*12-(dm==='c'+v?0.125:0));
+    for(const [a,b] of gm) r.push(Math.abs(Q[b][0]-Q[a][0])-num(GP[a])*12-(dm==='g'+a?0.125:0));
     return r;};
   const x0=[];free.forEach(v=>x0.push(S0[v][0],S0[v][1]));
   // Same sketch, but corners with a measured height start at that height.
@@ -517,8 +539,10 @@ function faceSolve0(fc){
   for(const k of meas){const a=Q[k],b=Q[(k+1)%n],d=Math.abs(Math.hypot(b[0]-a[0],b[1]-a[1])-num(fc.edges[k].len)*12);if(d>err){err=d;worst=k;}}
   if(H>0) for(const p of peaks){const d=Math.abs(Q[p][1]-H);if(d>err){err=d;worst='h';}}
   for(const v of vhs){const d=Math.abs(Q[v][1]-num(VH[v])*12);if(d>err){err=d;worst='c'+v;}}
+  for(const [a,b] of gm){const d=Math.abs(Math.abs(Q[b][0]-Q[a][0])-num(GP[a])*12);if(d>err){err=d;worst='g'+a;}}
   const lens=Q.map((a,k)=>{const b=Q[(k+1)%n];return Math.hypot(b[0]-a[0],b[1]-a[1]);});
   const missing=[];if(!(H>0)&&peaks.length) missing.push('h');for(let k=0;k<n;k++) if(k!==ei&&!(num(fc.edges[k].len)>0)) missing.push(k);
+  for(const [a] of gaps) if(!(num(GP[a])>0)) missing.push('g'+a);
   if(ambig&&ambig.v>=0&&ambig.dy>0.5) missing.push('c'+ambig.v);
   if(otherTops.length){if(!ambig)ambig={v:otherTops[0],dy:0,d:0};exact=false;for(const v of otherTops) if(!missing.includes('c'+v)) missing.push('c'+v);}
   if(!exact&&!missing.length){
@@ -531,11 +555,13 @@ function faceSolve0(fc){
   if(!exact&&!ambig&&!missing.length) exact=true;
   // How touchy is this shape? Nudge each measurement by 1/8" and see how far the corners move.
   let sens=0,touchy=null,touchyV=-1;
-  if(exact){const vd=new Array(free.length).fill(0);let big=0;
-    for(const m of [...meas,...(H>0?['h']:[]),...vhs.map(v=>'c'+v)]){dm=m;const xp=lm(cons,x.slice());dm=null;
-      let d=0;for(let i=0;i<xp.length;i+=2){const di=Math.hypot(xp[i]-x[i],xp[i+1]-x[i+1]);vd[i/2]+=di*di;d=Math.max(d,di);}
+  if(exact){const vd=new Array(free.length).fill(0),vy=new Array(free.length).fill(0);let big=0;
+    for(const m of [...meas,...(H>0?['h']:[]),...vhs.map(v=>'c'+v),...gm.map(([a])=>'g'+a)]){dm=m;const xp=lm(cons,x.slice());dm=null;
+      let d=0;for(let i=0;i<xp.length;i+=2){const di=Math.hypot(xp[i]-x[i],xp[i+1]-x[i+1]);vd[i/2]+=di*di;vy[i/2]+=(xp[i+1]-x[i+1])**2;d=Math.max(d,di);}
       if(d>big){big=d;touchy=m;}}
-    let bv=0;vd.forEach((d2,i)=>{const d=Math.sqrt(d2);sens=Math.max(sens,d);const v=free[i];if(d>bv&&!vhs.includes(v)&&!onEave.has(v)){bv=d;touchyV=v;}});
+    // Ask for the corner whose height moves most: a peak corner's height is already known, so never ask for it.
+    let bv=0;vd.forEach((d2,i)=>{sens=Math.max(sens,Math.sqrt(d2));const v=free[i],dy=Math.sqrt(vy[i]);
+      if(dy>bv&&!vhs.includes(v)&&!onEave.has(v)&&!(H>0&&peaks.includes(v))){bv=dy;touchyV=v;}});
     if(sens>1&&touchyV>=0&&!missing.includes('c'+touchyV)) missing.push('c'+touchyV);
     // A corner whose height can swing 3" while every measurement still fits within a tape's error isn't pinned down.
     free.forEach((v,i)=>{if(vhs.includes(v)||onEave.has(v)||(H>0&&peaks.includes(v)))return;
@@ -553,11 +579,11 @@ const r8=v=>Math.round(v*8)/8;
 // Panels laid from the start corner of the eave. Lay coords: x runs from the start corner.
 function faceCut(fc,sol,cov,over){
   // Panels start at the far left (or far right) end of the eave, even when the eave is in more than one piece.
-  const right=fc.start==='right',E=sol.E,ev=sol.eaves||[[0,E]];
+  const right=fc.start==='right',E=sol.E,ev=sol.eaves&&sol.eaves.length?sol.eaves:[[0,E]],noOver=!(sol.eaves&&sol.eaves.length);
   const L0=Math.min(...ev.map(e=>e[0])),R0=Math.max(...ev.map(e=>e[1])),toLay=x=>right?R0-x:x-L0;
   const P=sol.poly.map(([x,y])=>[toLay(x),y]);
   const xs=P.map(p=>p[0]),xmin=Math.min(...xs),xmax=Math.max(...xs);
-  const eav=ev.map(([p,q])=>right?[R0-q,R0-p]:[p-L0,q-L0]);
+  const eav=noOver?[]:ev.map(([p,q])=>right?[R0-q,R0-p]:[p-L0,q-L0]);
   const kmin=Math.floor((xmin+1)/cov),kmax=Math.ceil((xmax-1)/cov)-1,ks=[];
   for(let k=Math.max(0,kmin);k<=kmax;k++)ks.push(k);
   for(let k=-1;k>=kmin;k--)ks.push(k);
@@ -565,8 +591,11 @@ function faceCut(fc,sol,cov,over){
   for(const k of ks){
     const a=k*cov,lo=Math.max(a,xmin),hi=Math.min(a+cov,xmax); if(hi-lo<1) continue;
     const sx=[lo+1e-4,hi-1e-4];for(const v of xs) if(v>lo&&v<hi) sx.push(v-1e-4,v+1e-4);
-    let mxT=-1e9,mnT=1e9,mxB=-1e9,mnB=1e9;
-    for(const x of sx){const y=vline(P,x);if(!y.length)continue;const t=Math.max(...y),b=Math.min(...y);mxT=Math.max(mxT,t);mnT=Math.min(mnT,t);mxB=Math.max(mxB,b);mnB=Math.min(mnB,b);}
+    let mxT=-1e9,mnT=1e9,mxB=-1e9,mnB=1e9,sT=1e9,sB=-1e9;
+    const inset=Math.min(0.25,(hi-lo)/4);
+    for(const x of sx){const y=vline(P,x);if(!y.length)continue;const t=Math.max(...y),b=Math.min(...y);mxT=Math.max(mxT,t);mnT=Math.min(mnT,t);mxB=Math.max(mxB,b);mnB=Math.min(mnB,b);
+      if(x>=lo+inset-1e-9&&x<=hi-inset+1e-9){sT=Math.min(sT,t);sB=Math.max(sB,b);}}
+    for(const x of [lo+inset,hi-inset]){const y=vline(P,x);if(y.length){sT=Math.min(sT,Math.max(...y));sB=Math.max(sB,Math.min(...y));}}
     if(mxT<-1e8) continue;
     // Steep: the long point sits against an edge so steep that a 1/2" shift of the panel moves it 2" or more.
     const tb=xq=>{const y=vline(P,xq);return y.length?[Math.max(...y),Math.min(...y)]:null;};
@@ -576,7 +605,7 @@ function faceCut(fc,sol,cov,over){
       if(Math.abs(A[1]-mnB)<0.01&&Math.abs(A[1]-B[1])>2) steep=true;}
     const o=eav.some(([p,q])=>Math.min(hi,q)-Math.max(lo,p)>0.5)?over:0,c=(lo+hi)/2,yc=vline(P,c);
     const top=mxT-mnT>0.25,bot=mxB-mnB>0.25,w=hi-lo;
-    panels.push({n:panels.length+1,a:lo,b:hi,cut:r8(mxT-mnB+o),short:r8(Math.max(0,mnT-mxB+o)),hip:top||bot,top,bot,
+    panels.push({n:panels.length+1,a:lo,b:hi,cut:r8(mxT-mnB+o),short:r8(Math.max(0,sT-sB+o)),hip:top||bot,top,bot,
       rip:w<cov-0.05?r8(w):0,past:k<0,steep,cb:yc.length?Math.min(...yc):mnB});
   }
   const g=new Map();
@@ -584,19 +613,20 @@ function faceCut(fc,sol,cov,over){
     if(!g.has(k))g.set(k,{key:k,cut:p.cut,short:p.short,hip:p.hip,top:p.top,bot:p.bot,rip:p.rip,past:p.past,steep:p.steep,nums:[]});g.get(k).nums.push(p.n);}
   return {E,R:0,n:panels.length,cov,hips:panels.some(p=>p.hip),panels,groups:[...g.values()].sort((x,y)=>x.nums[0]-y.nums[0]),
     face:true,right,L0,R0,poly:sol.poly,types:fc.edges.map(e=>e.t),exact:sol.exact,err:sol.err,sol,
-    eaveTxt:ev.length>1?'eave in '+ev.length+' pieces: '+ev.map(e=>fmtIn(e[1]-e[0])).join(' + '):fmtIn(E)+' eave',
-    eaveShort:'eave '+ev.map(e=>fmtIn(e[1]-e[0]).replace(' ','')).join(' + ')};
+    eaveTxt:noOver?fmtIn(E)+' bottom edge (no eave)':ev.length>1?'eave in '+ev.length+' pieces: '+ev.map(e=>fmtIn(e[1]-e[0])).join(' + '):fmtIn(E)+' eave',
+    eaveShort:(noOver?'bottom ':'eave ')+ev.map(e=>fmtIn(e[1]-e[0]).replace(' ','')).join(' + ')};
 }
 const pcs=n=>n+(n===1?' pc':' pcs');
 const cutKind=g=>g.top!=null?(g.top&&g.bot?'cut both ends':g.top?'angle cut top':g.bot?'angle cut bottom':'square'):(g.hip?'hip cut':'square');
 function faceNote(fc,sol){
-  const L=k=>k==='h'?'eave to peak':String(k)[0]==='c'?'how far corner '+cornerNo(fc,+String(k).slice(1))+' is up from the eave':'edge '+letter(fc,k);
+  const L=k=>k==='h'?'eave to peak':String(k)[0]==='g'?'the gap across the bay or wing':String(k)[0]==='c'?'how far corner '+cornerNo(fc,+String(k).slice(1))+' is up from the eave':'edge '+letter(fc,k);
   if(!sol||sol.state==='draw') return null;
-  if(sol.state==='noeave') return {c:'warn',t:'Mark one edge as the eave. Tap an edge and pick Eave.'};
-  if(sol.state==='need') return {c:'info',t:sol.missing[0]==='eave'?'Measure the eave (edge A) first.':'Now measure eave to peak and the other edges.'};
+  if(sol.state==='noeave') return {c:'warn',t:'Mark the bottom edge as Eave. If this face sits on another roof and has no eave, mark its level bottom edge as Valley or Wall.'};
+  if(sol.state==='need') return {c:'info',t:sol.missing[0]==='eave'?'Measure edge A (the bottom edge) first.':'Now measure eave to peak and the other edges.'};
   if(sol.err>1) return {c:'warn',t:'Your numbers don’t close up: '+L(sol.worst)+' is off by about '+fmtW(Math.round(sol.err))+'. Re-check it before you cut.'};
   if(sol.ambig) return {c:'warn',t:'Two different shapes fit these numbers. Measure '+(sol.missing.length&&String(sol.missing[0])[0]==='c'?L(sol.missing[0]):'one more corner')+' so the cut list is right.'};
   if(!sol.exact){const m=sol.missing,c=m.length&&String(m[0])[0]==='c';
+    if(m.length&&String(m[0])[0]==='g') return {c:'info',t:'Measure the gap across the bay or wing (where the valleys meet the eave line) to lock this face in.'};
     return {c:'info',t:c?'Every edge is in, but this shape can still flex. Measure '+L(m[0])+' to lock it in.':'Part of this shape is still guessed from your drawing. Measure '+m.slice(0,3).map(L).join(', ')+' to lock it in.'};}
   if(sol.sens>1){const c=sol.missing.find(m=>String(m)[0]==='c');
     if(String(sol.touchy)[0]==='c') return {c:'warn',t:'This face is too flat to pin down from edge lengths alone. Measure '+L(c||sol.touchy)+' so the cuts are right.'};
@@ -718,7 +748,7 @@ function cutText(j){
   const L=[(j.name||'Job').toUpperCase()+' — CUT LIST',(j.shape==='faces'?'':num(j.pitch)+'/12 · ')+j.panel.split('|')[0]+'" panels · lengths include '+fmtW(num(j.over))+' past the eave'];
   for(const s of sets){
     if(s.face){
-      L.push('');L.push(s.label.toUpperCase()+(s.sets>1?' (×'+s.sets+')':'')+' — '+s.eaveTxt+'. Start at the '+(s.right?'right':'left')+' end of the eave.');
+      L.push('');L.push(s.label.toUpperCase()+(s.sets>1?' (×'+s.sets+')':'')+' — '+s.eaveTxt+'. Start at the '+(s.right?'right':'left')+' end of the '+(s.sol&&s.sol.eaves&&s.sol.eaves.length?'eave':'bottom edge')+'.');
       if(!s.exact||s.err>1) L.push('CHECK THIS FACE ON THE ROOF BEFORE CUTTING.');
       for(const g of s.groups) L.push(pcs(g.nums.length*s.sets)+' @ '+fmtIn(g.cut)+' '+cutKind(g)+(g.hip?(g.short>0?', short point '+fmtIn(g.short):', cut to a point'):'')+' ('+grpLabel(g)+')'+(g.rip?', rip to '+fmtW(g.rip)+' wide':'')+(g.past?', past the start corner':'')+(g.steep?', steep cut: check on roof':''));
       continue;
@@ -978,13 +1008,14 @@ function faceDia(j,fc,sol){
         LB.push({x:clamp(st[0],26,324),y:st[1]+18,fixed:true});
       }
       // Nudge labels apart so they don't cover each other, and keep them inside the drawing.
-      for(let it=0;it<60;it++){let moved=false;
+      for(let it=0;it<250;it++){let moved=false;
         for(const a of LB){if(a.fixed)continue;a.x=clamp(a.x,50,300);a.y=clamp(a.y,22,228);}
         for(let i=0;i<LB.length;i++)for(let q=i+1;q<LB.length;q++){const a=LB[i],c=LB[q];if(a.fixed&&c.fixed)continue;const ox=98-Math.abs(a.x-c.x),oy=40-Math.abs(a.y-c.y);
           if(ox>0&&oy>0){moved=true;const ka=a.fixed?0:c.fixed?1:.5,kc=1-ka;if(ox/98<oy/40){const d=(a.x<c.x?-1:1)*ox;a.x+=d*ka;c.x-=d*kc;}else{const d=(a.y<c.y?-1:1)*oy;a.y+=d*ka;c.y-=d*kc;}}}
         if(!moved)break;}
       for(const {x:mx,y:my,k,e,on,fixed} of LB){if(fixed)continue;const v=num(e.len);
         labels+=`<button class="sl s ${on?'on':(v>0?'':'q')}" style="left:${(clamp(mx,50,300)/3.5).toFixed(2)}%;top:${(clamp(my,22,228)/2.5).toFixed(2)}%" data-act="kpOpen" data-v="e:${fc.id}:${k}" aria-label="Edge ${letter(fc,k)}, ${FT[e.t]}">${letter(fc,k)} ${v>0?esc(fmtFt(v)):'?'}</button>`;}
+      for(const [a,b] of faceGaps(fc)){const p=G(fc.pts[a]),q=G(fc.pts[b]);s+=`<path d="M${p.join(' ')}L${q.join(' ')}" stroke="#FFC93C" stroke-width="2" stroke-dasharray="3 5" stroke-opacity=".8"/>`;}
       fc.pts.forEach((p,v)=>{const g=G(p);let dx=g[0]-cx,dy=g[1]-cy;const l=Math.hypot(dx,dy)||1;
         s+=`<text x="${clamp(g[0]+dx/l*14,10,340).toFixed(1)}" y="${clamp(g[1]+dy/l*14+4,12,246).toFixed(1)}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="11" fill="#9FB8D6">${cornerNo(fc,v)}</text>`;});
       const ys=fc.pts.map(p=>p[1]),top=Math.min(...ys);
@@ -1041,7 +1072,8 @@ function vFace(j,fc){
     const ei=eaveIdx(fc),order=[...Array(n).keys()].map(i=>(i+Math.max(0,ei))%n);
     const row=(k,tag,label,hint,v)=>`<button class="mrow" data-act="kpOpen" data-v="${k}"><span class="k"><span class="tag">${tag}</span><span><b>${label}</b><i>${hint}</i></span></span>${v>0?`<span class="v">${esc(fmtFt(v))}</span>`:'<span class="v q">Tap to enter</span>'}</button>`;
     const rows=order.map(k=>row('e:'+fc.id+':'+k,letter(fc,k),FT[fc.edges[k].t],fc.edges[k].t==='eave'?'Drip edge to drip edge':'Corner to corner, on the roof',num(fc.edges[k].len))).join('')
-      +row('h:'+fc.id,'↑','Eave to peak','Straight up the slope to the top point',num(fc.h))
+      +row('h:'+fc.id,'↑','Eave to peak','Straight up the slope from the bottom edge to the top point',num(fc.h))
+      +faceGaps(fc).map(([a,b])=>row('g:'+fc.id+':'+a,'↔','Gap: corner '+cornerNo(fc,a)+' to '+cornerNo(fc,b),'Across the bay or wing, along the eave line',num((fc.gaps||{})[a]))).join('')
       +[...new Set([...Object.keys(fc.vh||{}).filter(v=>num(fc.vh[v])>0).map(Number),...(sol.missing||[]).filter(m=>String(m)[0]==='c').map(m=>+String(m).slice(1))])]
         .map(v=>row('v:'+fc.id+':'+v,cornerNo(fc,v),'Corner '+cornerNo(fc,v)+' up from eave','Straight up the slope from the eave line',num((fc.vh||{})[v]))).join('');
     let cut='';
@@ -1095,12 +1127,14 @@ function kpGet(j,k){
   if(k==='L'||k==='W') return num(j[k]);
   const [t,fid,i]=k.split(':'),fc=faceById(j,fid); if(!fc) return 0;
   if(t==='v') return num((fc.vh||{})[i]);
+  if(t==='g') return num((fc.gaps||{})[i]);
   return t==='h'?num(fc.h):num((fc.edges[+i]||{}).len);
 }
 function kpSet(j,k,v){
   if(k==='L'||k==='W'){j[k]=v;return;}
   const [t,fid,i]=k.split(':'),fc=faceById(j,fid); if(!fc) return;
   if(t==='v'){fc.vh=fc.vh||{};fc.vh[i]=v;return;}
+  if(t==='g'){fc.gaps=fc.gaps||{};fc.gaps[i]=v;return;}
   if(t==='h') fc.h=v; else if(fc.edges[+i]) fc.edges[+i].len=v;
 }
 function kpNext(j,k){
@@ -1109,6 +1143,7 @@ function kpNext(j,k){
   const [t,fid,i]=k.split(':'),fc=faceById(j,fid); if(!fc) return null;
   const n=fc.edges.length,ei=Math.max(0,eaveIdx(fc)),seq=[...Array(n).keys()].map(x=>'e:'+fid+':'+((x+ei)%n));
   seq.splice(1,0,'h:'+fid);
+  for(const [a] of faceGaps(fc)) seq.push('g:'+fid+':'+a);
   const so=faceSolve(fc);if(so.state==='ok'&&!so.exact) for(const m of so.missing) if(String(m)[0]==='c') seq.push('v:'+fid+':'+String(m).slice(1));
   if(!seq.includes(k)) seq.push(k);
   const at=seq.indexOf(k);
@@ -1146,6 +1181,7 @@ function sheets(j){
     if(k.k[1]===':'){
       const [t,fid,i]=k.k.split(':'),fc=faceById(j,fid);
       if(fc&&t==='h'){title='Eave to peak';hint='Straight up the slope, eave to the top point';}
+      else if(fc&&t==='g'){title='Gap across the bay or wing';hint='Straight across the eave line, from where one valley meets it to the other';}
       else if(fc&&t==='v'){title='Corner '+cornerNo(fc,+i)+' up from eave';hint='Straight up the slope, from the eave line to this corner';}
       else if(fc){const e=fc.edges[+i];title='Edge '+letter(fc,+i)+' · '+FT[e.t];hint=e.t==='eave'?'Drip edge to drip edge':'Corner to corner, measured on the roof';
         types=`<div class="types" role="group" aria-label="Edge type">${Object.keys(FT).map(x=>`<button data-act="etype" data-v="${x}" aria-pressed="${e.t===x}">${FT[x]}</button>`).join('')}</div>`;}
@@ -1191,7 +1227,7 @@ document.addEventListener('click',e=>{
     case 'faceUndo': {const fc=faceById(j,R.fid); if(fc){fc.pts.pop(); touch(j);} break;}
     case 'faceClear': {const fc=faceById(j,R.fid); if(!fc) return;
       if(fc.closed&&fc.edges.some(x=>num(x.len)>0)&&!confirm('Redraw this face? Its edge measurements will be cleared.')) return;
-      fc.pts=[]; fc.closed=false; fc.edges=[]; fc.vh={}; touch(j); break;}
+      fc.pts=[]; fc.closed=false; fc.edges=[]; fc.vh={}; fc.gaps={}; touch(j); break;}
     case 'faceCount': {const fc=faceById(j,R.fid); if(fc){fc.count=clamp((fc.count||1)+(+v),1,20); touch(j);} break;}
     case 'faceDel': {const fc=faceById(j,R.fid); if(!fc) return; if(!confirm('Delete '+(fc.name||'this face')+'?')) return;
       j.faces=j.faces.filter(x=>x!==fc); touch(j); location.hash='#/job/'+j.id+'/faces'; return;}
@@ -1334,7 +1370,7 @@ async function initImport(){
   }catch(e){}
 }
 
-window.JobCalc={faceSolve,faceCut,cutSets,roofCalc};
+window.JobCalc={faceSolve,faceSolve0,faceCut,cutSets,roofCalc,faceGaps};
 route(); initImport();
 })();
 </script>
