@@ -209,6 +209,7 @@ a{color:var(--acc);-webkit-tap-highlight-color:transparent}
 const $=s=>document.querySelector(s);
 const app=$('#app');
 const LS='jobcalc-v4';
+const HARDIE=false; // Hardie siding is built but hidden for now. Set to true to bring it back.
 
 // ---------- helpers ----------
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -217,11 +218,14 @@ const f=(x,d=0)=>(+(+x).toFixed(d)).toLocaleString('en-US');
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const pfOf=p=>Math.sqrt(1+(p/12)**2);
+const sqUp=x=>Math.ceil(x*10-0.05)/10; // squares shown rounded up to the tenth
 const money=x=>'$'+x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const FR=['','⅛','¼','⅜','½','⅝','¾','⅞'];
-const fmtIn=i=>{const e=Math.round(i*8);const ft=Math.floor(e/96),r=e-ft*96;return ft+"' "+Math.floor(r/8)+FR[r%8]+'"';};
+const fmtIn=i=>{const e=Math.round(i*8);const ft=Math.floor(e/96),r=e-ft*96,inch=Math.floor(r/8);
+  if(!ft) return (inch||!FR[r%8]?inch:'')+FR[r%8]+'"';   // under a foot: just inches
+  return ft+"' "+inch+FR[r%8]+'"';};
 const fmtFt=x=>fmtIn(x*12);
-const fmtW=i=>{const e=Math.round(i*8);return Math.floor(e/8)+FR[e%8]+'"';};
+const fmtW=i=>{const e=Math.round(i*8),w=Math.floor(e/8);return (w||!FR[e%8]?w:'')+FR[e%8]+'"';};
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('show'),2200);}
 
 const PANELS=[['36|ex','R-panel / PBR','36" coverage'],['35.25|ex','Exposed fastener','35¼" coverage'],['24|ex','5V crimp','24" coverage'],['16|ss','Standing seam','16" wide'],['12|ss','Standing seam','12" wide'],['18|ss','Standing seam','18" wide']];
@@ -361,9 +365,26 @@ const TPL=[
   ['rect','Rectangle',[[2,7],[10,7],[10,2],[2,2]],['eave','rake','ridge','rake']],
   ['val','Valley cut',[[1,7],[11,7],[9,4],[6,1]],['eave','valley','hip','hip']]
 ];
-const newFace=n=>({id:uid(),name:'Face '+n,pts:[],closed:false,edges:[],h:0,start:'left',count:1});
+const newFace=n=>({id:uid(),name:'Face '+n,pts:[],closed:false,edges:[],h:0,vh:{},gaps:{},start:'left',count:1});
 const faceById=(j,id)=>(j.faces||[]).find(x=>x.id===id);
-const eaveIdx=fc=>fc.edges.findIndex(e=>e.t==='eave');
+// The base edge panels are measured from: the longest edge marked eave. A face with no eave (one that sits on
+// another roof) uses its lowest level edge marked valley or wall instead, with no overhang.
+const eaveIdx=fc=>{let b=-1,bl=-1;const n=fc.pts.length;if(!n)return -1;
+  fc.edges.forEach((e,k)=>{if(e.t!=='eave')return;const a=fc.pts[k],c=fc.pts[(k+1)%n],l=Math.hypot(c[0]-a[0],c[1]-a[1]);if(l>bl+1e-9){bl=l;b=k;}});
+  if(b>=0) return b;
+  let low=-1e9;fc.edges.forEach((e,k)=>{if(e.t!=='valley'&&e.t!=='wall')return;const a=fc.pts[k],c=fc.pts[(k+1)%n];if(a[1]!==c[1])return;
+    const l=Math.abs(c[0]-a[0]);if(a[1]>low+1e-9||(Math.abs(a[1]-low)<1e-9&&l>bl)){low=a[1];bl=l;b=k;}});
+  return b;};
+// Where the eave is split by a bay or wing: pairs of corners [end of one eave piece, start of the next] along the bottom.
+function faceGaps(fc){
+  const n=fc.pts.length;if(!fc.closed||n<3)return [];
+  const top=Math.min(...fc.pts.map(p=>p[1])),ev=[];fc.edges.forEach((e,k)=>{if(e.t==='eave')ev.push(k);});
+  if(ev.length<2)return [];const out=[];
+  for(let i=0;i<ev.length;i++){const k1=ev[i],k2=ev[(i+1)%ev.length];let ok=true;
+    for(let v=(k1+1)%n;v!==k2;v=(v+1)%n){if(fc.pts[v][1]===top){ok=false;break;}}
+    if(ok&&(k1+1)%n!==k2) out.push([(k1+1)%n,k2]);}
+  return out;}
+const cornerNo=(fc,v)=>{const n=fc.pts.length,ei=Math.max(0,eaveIdx(fc));return ((v-ei+n)%n)+1;};
 const letter=(fc,k)=>{const n=fc.pts.length,ei=Math.max(0,eaveIdx(fc));return String.fromCharCode(65+((k-ei+n)%n));};
 function defaultTypes(pts){
   const n=pts.length,E=pts.map((p,i)=>[p,pts[(i+1)%n]]);
@@ -421,7 +442,7 @@ function rank(J){
 const polyArea=P=>{let a=0;for(let i=0;i<P.length;i++){const p=P[i],q=P[(i+1)%P.length];a+=p[0]*q[1]-q[0]*p[1];}return a/2;};
 const SOLVED=new Map();
 function faceSolve(fc){
-  const key=JSON.stringify([fc.pts,fc.closed,fc.edges,fc.h]);
+  const key=JSON.stringify([fc.pts,fc.closed,fc.edges,fc.h,fc.vh||{},fc.gaps||{}]);
   if(SOLVED.has(key)) return SOLVED.get(key);
   const out=faceSolve0(fc); if(SOLVED.size>200) SOLVED.clear(); SOLVED.set(key,out); return out;
 }
@@ -436,29 +457,118 @@ function faceSolve0(fc){
   const S=P.map(([x,y])=>{const dx=x-P[ia][0],dy=y-P[ia][1];return [dx*co+dy*si,-dx*si+dy*co];});
   const sc=E>0?E/Ls:12,S0=S.map(([x,y])=>[x*sc,y*sc]);
   const ys=S.map(p=>p[1]),ymax=Math.max(...ys);
-  const peaks=ys.map((y,i)=>i).filter(i=>i!==ia&&i!==ib&&ys[i]>=ymax-0.05);
+  const top=ys.map((y,i)=>i).filter(i=>i!==ia&&i!==ib&&ys[i]>=ymax-0.05);
   const free=[...Array(n).keys()].filter(i=>i!==ia&&i!==ib);
   const meas=[];for(let k=0;k<n;k++) if(k!==ei&&num(fc.edges[k].len)>0) meas.push(k);
   const ridges=[];for(let k=0;k<n;k++) if(k!==ei&&fc.edges[k].t==='ridge') ridges.push(k);
+  // A gable rake runs straight up the slope, square to the eave.
+  const rakes=[];for(let k=0;k<n;k++) if(k!==ei&&fc.edges[k].t==='rake') rakes.push(k);
+  const onEave=new Set();for(let k=0;k<n;k++) if(k!==ei&&fc.edges[k].t==='eave'){onEave.add(k);onEave.add((k+1)%n);}
+  // Corners drawn on the top row, grouped by ridges. Eave-to-peak goes on whichever group really is the top.
+  const comps=[],seen=new Set();
+  for(const v of top){if(seen.has(v))continue;const c=[v];seen.add(v);
+    for(let q=0;q<c.length;q++){const u=c[q];for(const k of ridges){const a=k,b=(k+1)%n,w=a===u?b:b===u?a:-1;if(w>=0&&top.includes(w)&&!seen.has(w)){seen.add(w);c.push(w);}}}
+    comps.push(c);}
+  let peaks=comps[0]||[],dm=null;
+  const GP=fc.gaps||{},gaps=faceGaps(fc),gm=gaps.filter(([a])=>num(GP[a])>0);
+  const VH=fc.vh||{},vhs=Object.keys(VH).map(Number).filter(v=>v<n&&v!==ia&&v!==ib&&num(VH[v])>0);
   if(!(E>0)) return {state:'need',E:0,H,ia,ib,missing:['eave']};
   const build=x=>{const Q=S0.map(p=>p.slice());Q[ia]=[0,0];Q[ib]=[E,0];free.forEach((v,i)=>{Q[v]=[x[2*i],x[2*i+1]];});return Q;};
   const cons=x=>{const Q=build(x),r=[];
-    for(const k of meas){const a=Q[k],b=Q[(k+1)%n];r.push(Math.hypot(b[0]-a[0],b[1]-a[1])-num(fc.edges[k].len)*12);}
-    if(H>0) for(const p of peaks) r.push(Q[p][1]-H);
+    for(const k of meas){const a=Q[k],b=Q[(k+1)%n];r.push(Math.hypot(b[0]-a[0],b[1]-a[1])-num(fc.edges[k].len)*12-(dm===k?0.125:0));}
+    if(H>0) for(const p of peaks) r.push(Q[p][1]-H-(dm==='h'?0.125:0));
     for(const k of ridges) r.push(Q[k][1]-Q[(k+1)%n][1]);
+    for(const k of rakes) r.push(Q[k][0]-Q[(k+1)%n][0]);
+    for(const v of onEave) if(v!==ia&&v!==ib) r.push(Q[v][1]);
+    for(const v of vhs) r.push(Q[v][1]-num(VH[v])*12-(dm==='c'+v?0.125:0));
+    for(const [a,b] of gm) r.push(Math.abs(Q[b][0]-Q[a][0])-num(GP[a])*12-(dm==='g'+a?0.125:0));
     return r;};
   const x0=[];free.forEach(v=>x0.push(S0[v][0],S0[v][1]));
+  // Same sketch, but corners with a measured height start at that height.
+  const x0m=()=>{const z=x0.slice();free.forEach((v,i)=>{if(vhs.includes(v))z[2*i+1]=num(VH[v])*12;else if(H>0&&peaks.includes(v))z[2*i+1]=H;});return z;};
   const F=x=>{const r=cons(x);x.forEach((v,i)=>r.push(0.02*(v-x0[i])));return r;};
   const nc=cons(x0).length;
   if(!nc) return {state:'need',E,H,ia,ib,missing:['more']};
-  const x=lm(F,x0.slice()),Q=build(x);
-  const rk=rank(jac(cons,x)),exact=rk>=x.length,check=nc>rk;
+  let x=lm(F,x0m());
+  const flips=()=>{const out=[x0m()];free.forEach((v,i)=>{const a=S0[(v+n-1)%n],b=S0[(v+1)%n],p=S0[v],dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy||1,t=((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L2,fx=a[0]+t*dx,fy=a[1]+t*dy;
+      const xs=x0.slice();xs[2*i]=2*fx-p[0];xs[2*i+1]=2*fy-p[1];out.push(xs);});
+    for(const f of [0.4,0.7,1.4]) out.push(x0.map((v,i)=>i%2?v*f:v));return out;};
+  const peakFits=[];
+  // A corner measured at the peak height settles which corner is the peak; one measured lower can't be it.
+  let compsC=comps;
+  if(H>0){const hit=comps.find(c=>c.some(v=>vhs.includes(v)&&Math.abs(num(VH[v])*12-H)<=0.5));
+    compsC=hit?[hit]:comps.filter(c=>!c.some(v=>vhs.includes(v)&&Math.abs(num(VH[v])*12-H)>0.5));
+    if(!compsC.length) compsC=comps;
+    peaks=compsC[0];}
+  if(H>0&&compsC.length>1){let best=null;
+    for(const c of compsC){peaks=c;
+      for(const sd of flips()) for(const fn of [F,cons]){const xc=lm(fn,sd.slice()),Qc=build(xc),e=Math.max(...cons(xc).map(Math.abs)),hi=Math.max(...Qc.map(p=>p[1]));
+        const reg=xc.reduce((a,v,i)=>a+(v-x0[i])**2,0),sc=e+(c.every(v=>Qc[v][1]>=hi-0.5)?0:1e6);
+        if(sc<0.75&&!peakFits.some(f=>f.x.every((v,i)=>Math.abs(v-xc[i])<0.5)))peakFits.push({x:xc,c,reg});
+        if(!best||sc<0.75&&(best.sc>=0.75||reg<best.reg)||best.sc>=0.75&&sc<best.sc)best={sc,c,xc,reg};}}
+    peaks=best.c;x=best.xc;}
+  // Didn't fit? Try other starting shapes before giving up.
+  if(Math.max(...cons(x).map(Math.abs))>0.5){let bx=x,be=Math.max(...cons(x).map(Math.abs));
+    for(const sd of flips()) for(const fn of [F,cons]){const xc=lm(fn,sd),e=Math.max(...cons(xc).map(Math.abs));if(e<be-1e-6){be=e;bx=xc;}}
+    x=bx;}
+  // More than one top corner could be the peak: ask for the height of the others.
+  const otherTops=[...new Set(peakFits.filter(f=>f.c!==peaks).map(f=>f.c))].filter(c=>!c.every(v=>vhs.includes(v))).map(c=>c.find(v=>!vhs.includes(v)));
+  const Q=build(x);
+  const J=jac(cons,x),rk=rank(J),check=nc>rk;let exact=rk>=x.length,ambig=null;
+  if(exact){
+    // Some shapes have two different fits for the same numbers. Search for another one.
+    let seed=11;const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647-0.5),sz=Math.max(E,H||0);
+    const simple=Qa=>{for(let i=0;i<n;i++)for(let j2=i+2;j2<n;j2++){if(i===0&&j2===n-1)continue;if(segCross(Qa[i],Qa[(i+1)%n],Qa[j2],Qa[(j2+1)%n]))return false;}return polyArea(Qa)>1&&Qa.every(p=>p[1]>-1);};
+    const seeds=peakFits.map(f=>({x:f.x,fit:true}));
+    for(const xs of flips()) seeds.push({x:xs});
+    for(let t=0;t<30;t++) seeds.push({x:x0.map(v=>v+rnd()*sz*(t<10?0.25:0.7))});
+    for(const sd of seeds){ if(ambig) break;
+      const xa=sd.fit?sd.x:lm(cons,sd.x),ra=cons(xa);
+      if(!sd.fit&&Math.max(...ra.map(Math.abs))>0.75) continue;
+      const Qa=build(xa); if(!simple(Qa)) continue;
+      let dv=-1,dmax=0;free.forEach((v,i)=>{const d=Math.hypot(Qa[v][0]-x[2*i],Qa[v][1]-x[2*i+1]);if(d>dmax){dmax=d;dv=i;}});
+      if(dmax<2) continue;
+      // If the drawing clearly shows which one it is (more than a grid square apart), trust the drawing.
+      if(Math.hypot(Qa[free[dv]][0]-x0[2*dv],Qa[free[dv]][1]-x0[2*dv+1])-Math.hypot(x[2*dv]-x0[2*dv],x[2*dv+1]-x0[2*dv+1])>sc) continue;
+      let best=-1,bdy=0;free.forEach((v,i)=>{if(vhs.includes(v)||onEave.has(v))return;const dy=Math.abs(Qa[v][1]-x[2*i+1]);if(dy>bdy){bdy=dy;best=v;}});
+      ambig={v:best,dy:bdy,d:dmax};
+    }
+    if(ambig) exact=false;
+  }
   let err=0,worst=null;
   for(const k of meas){const a=Q[k],b=Q[(k+1)%n],d=Math.abs(Math.hypot(b[0]-a[0],b[1]-a[1])-num(fc.edges[k].len)*12);if(d>err){err=d;worst=k;}}
   if(H>0) for(const p of peaks){const d=Math.abs(Q[p][1]-H);if(d>err){err=d;worst='h';}}
+  for(const v of vhs){const d=Math.abs(Q[v][1]-num(VH[v])*12);if(d>err){err=d;worst='c'+v;}}
+  for(const [a,b] of gm){const d=Math.abs(Math.abs(Q[b][0]-Q[a][0])-num(GP[a])*12);if(d>err){err=d;worst='g'+a;}}
   const lens=Q.map((a,k)=>{const b=Q[(k+1)%n];return Math.hypot(b[0]-a[0],b[1]-a[1]);});
   const missing=[];if(!(H>0)&&peaks.length) missing.push('h');for(let k=0;k<n;k++) if(k!==ei&&!(num(fc.edges[k].len)>0)) missing.push(k);
-  return {state:'ok',poly:Q,ia,ib,ei,E,H,peaks,exact,check,err,worst,lens,area:Math.abs(polyArea(Q)),missing};
+  for(const [a] of gaps) if(!(num(GP[a])>0)) missing.push('g'+a);
+  if(ambig&&ambig.v>=0&&ambig.dy>0.5) missing.push('c'+ambig.v);
+  if(otherTops.length){if(!ambig)ambig={v:otherTops[0],dy:0,d:0};exact=false;for(const v of otherTops) if(!missing.includes('c'+v)) missing.push('c'+v);}
+  if(!exact&&!missing.length){
+    // Every edge is in but the shape can still flex: find corners whose height up from the eave would lock it.
+    for(let i=0;i<free.length;i++){const v=free[i];if(vhs.includes(v)||onEave.has(v))continue;
+      const row=new Array(x.length).fill(0);row[2*i+1]=1;if(rank(J.concat([row]))>rk) missing.push('c'+v);}
+  }
+  const eaves=[];for(let k=0;k<n;k++) if(fc.edges[k].t==='eave'){const a=Q[k][0],b=Q[(k+1)%n][0];eaves.push([Math.min(a,b),Math.max(a,b)]);}
+  // Only the drawing's square corners are left to guess (e.g. a plain rectangle): nothing more to measure, so treat as locked in.
+  if(!exact&&!ambig&&!missing.length) exact=true;
+  // How touchy is this shape? Nudge each measurement by 1/8" and see how far the corners move.
+  let sens=0,touchy=null,touchyV=-1;
+  if(exact){const vd=new Array(free.length).fill(0),vy=new Array(free.length).fill(0);let big=0;
+    for(const m of [...meas,...(H>0?['h']:[]),...vhs.map(v=>'c'+v),...gm.map(([a])=>'g'+a)]){dm=m;const xp=lm(cons,x.slice());dm=null;
+      let d=0;for(let i=0;i<xp.length;i+=2){const di=Math.hypot(xp[i]-x[i],xp[i+1]-x[i+1]);vd[i/2]+=di*di;vy[i/2]+=(xp[i+1]-x[i+1])**2;d=Math.max(d,di);}
+      if(d>big){big=d;touchy=m;}}
+    // Ask for the corner whose height moves most: a peak corner's height is already known, so never ask for it.
+    let bv=0;vd.forEach((d2,i)=>{sens=Math.max(sens,Math.sqrt(d2));const v=free[i],dy=Math.sqrt(vy[i]);
+      if(dy>bv&&!vhs.includes(v)&&!onEave.has(v)&&!(H>0&&peaks.includes(v))){bv=dy;touchyV=v;}});
+    if(sens>1&&touchyV>=0&&!missing.includes('c'+touchyV)) missing.push('c'+touchyV);
+    // A corner whose height can swing 3" while every measurement still fits within a tape's error isn't pinned down.
+    free.forEach((v,i)=>{if(vhs.includes(v)||onEave.has(v)||(H>0&&peaks.includes(v)))return;
+      for(const d of [3,-3]){const tgt=x[2*i+1]+d,G=z=>{const r=cons(z);r.push(10*(z[2*i+1]-tgt));return r;};
+        const xz=lm(G,x.map((q,k)=>k===2*i+1?tgt:q));
+        if(Math.abs(xz[2*i+1]-tgt)<0.5&&Math.max(...cons(xz).map(Math.abs))<0.25){sens=Math.max(sens,3);if(!missing.includes('c'+v))missing.push('c'+v);if(touchy==null)touchy='c'+v;break;}}});}
+  return {state:'ok',poly:Q,ia,ib,ei,E,H,peaks,exact,check,err,worst,lens,area:Math.abs(polyArea(Q)),missing,eaves,ambig,sens,touchy};
 }
 function vline(P,x){
   const ys=[];
@@ -468,38 +578,59 @@ function vline(P,x){
 const r8=v=>Math.round(v*8)/8;
 // Panels laid from the start corner of the eave. Lay coords: x runs from the start corner.
 function faceCut(fc,sol,cov,over){
-  const right=fc.start==='right',E=sol.E;
-  const P=sol.poly.map(([x,y])=>[right?E-x:x,y]);
+  // Panels start at the far left (or far right) end of the eave, even when the eave is in more than one piece.
+  const right=fc.start==='right',E=sol.E,ev=sol.eaves&&sol.eaves.length?sol.eaves:[[0,E]],noOver=!(sol.eaves&&sol.eaves.length);
+  const L0=Math.min(...ev.map(e=>e[0])),R0=Math.max(...ev.map(e=>e[1])),toLay=x=>right?R0-x:x-L0;
+  const P=sol.poly.map(([x,y])=>[toLay(x),y]);
   const xs=P.map(p=>p[0]),xmin=Math.min(...xs),xmax=Math.max(...xs);
-  const kmin=Math.floor((xmin+0.5)/cov),kmax=Math.ceil((xmax-0.5)/cov)-1,ks=[];
+  const eav=noOver?[]:ev.map(([p,q])=>right?[R0-q,R0-p]:[p-L0,q-L0]);
+  const kmin=Math.floor((xmin+1)/cov),kmax=Math.ceil((xmax-1)/cov)-1,ks=[];
   for(let k=Math.max(0,kmin);k<=kmax;k++)ks.push(k);
   for(let k=-1;k>=kmin;k--)ks.push(k);
   const panels=[];
   for(const k of ks){
-    const a=k*cov,lo=Math.max(a,xmin),hi=Math.min(a+cov,xmax); if(hi-lo<0.5) continue;
+    const a=k*cov,lo=Math.max(a,xmin),hi=Math.min(a+cov,xmax); if(hi-lo<1) continue;
     const sx=[lo+1e-4,hi-1e-4];for(const v of xs) if(v>lo&&v<hi) sx.push(v-1e-4,v+1e-4);
-    let mxT=-1e9,mnT=1e9,mxB=-1e9,mnB=1e9;
-    for(const x of sx){const y=vline(P,x);if(!y.length)continue;const t=Math.max(...y),b=Math.min(...y);mxT=Math.max(mxT,t);mnT=Math.min(mnT,t);mxB=Math.max(mxB,b);mnB=Math.min(mnB,b);}
+    let mxT=-1e9,mnT=1e9,mxB=-1e9,mnB=1e9,sT=1e9,sB=-1e9;
+    const inset=Math.min(0.25,(hi-lo)/4);
+    for(const x of sx){const y=vline(P,x);if(!y.length)continue;const t=Math.max(...y),b=Math.min(...y);mxT=Math.max(mxT,t);mnT=Math.min(mnT,t);mxB=Math.max(mxB,b);mnB=Math.min(mnB,b);
+      if(x>=lo+inset-1e-9&&x<=hi-inset+1e-9){sT=Math.min(sT,t);sB=Math.max(sB,b);}}
+    for(const x of [lo+inset,hi-inset]){const y=vline(P,x);if(y.length){sT=Math.min(sT,Math.max(...y));sB=Math.max(sB,Math.min(...y));}}
     if(mxT<-1e8) continue;
-    const o=(hi>1e-3&&lo<E-1e-3)?over:0,c=(lo+hi)/2,yc=vline(P,c);
+    // Steep: the long point sits against an edge so steep that a 1/2" shift of the panel moves it 2" or more.
+    const tb=xq=>{const y=vline(P,xq);return y.length?[Math.max(...y),Math.min(...y)]:null;};
+    let steep=false;
+    for(const [e1,e2] of [[lo+1e-4,lo+0.5],[hi-1e-4,hi-0.5]]){const A=tb(e1),B=tb(e2);if(!A||!B||hi-lo<1)continue;
+      if(Math.abs(A[0]-mxT)<0.01&&Math.abs(A[0]-B[0])>2) steep=true;
+      if(Math.abs(A[1]-mnB)<0.01&&Math.abs(A[1]-B[1])>2) steep=true;}
+    const o=eav.some(([p,q])=>Math.min(hi,q)-Math.max(lo,p)>0.5)?over:0,c=(lo+hi)/2,yc=vline(P,c);
     const top=mxT-mnT>0.25,bot=mxB-mnB>0.25,w=hi-lo;
-    panels.push({n:panels.length+1,a:lo,b:hi,cut:r8(mxT-mnB+o),short:r8(Math.max(0,mnT-mxB+o)),hip:top||bot,top,bot,
-      rip:w<cov-0.05?r8(w):0,past:k<0,cb:yc.length?Math.min(...yc):mnB});
+    panels.push({n:panels.length+1,a:lo,b:hi,cut:r8(mxT-mnB+o),short:r8(Math.max(0,sT-sB+o)),hip:top||bot,top,bot,
+      rip:w<cov-0.05?r8(w):0,past:k<0,steep,cb:yc.length?Math.min(...yc):mnB});
   }
   const g=new Map();
-  for(const p of panels){const k=(p.top?'t':'')+(p.bot?'b':'')+(p.hip?'':'f')+p.cut+(p.hip?'s'+p.short:'')+(p.rip?'r'+p.rip:'')+(p.past?'p':'');
-    if(!g.has(k))g.set(k,{key:k,cut:p.cut,short:p.short,hip:p.hip,top:p.top,bot:p.bot,rip:p.rip,past:p.past,nums:[]});g.get(k).nums.push(p.n);}
+  for(const p of panels){const k=(p.top?'t':'')+(p.bot?'b':'')+(p.hip?'':'f')+p.cut+(p.hip?'s'+p.short:'')+(p.rip?'r'+p.rip:'')+(p.past?'p':'')+(p.steep?'x':'');
+    if(!g.has(k))g.set(k,{key:k,cut:p.cut,short:p.short,hip:p.hip,top:p.top,bot:p.bot,rip:p.rip,past:p.past,steep:p.steep,nums:[]});g.get(k).nums.push(p.n);}
   return {E,R:0,n:panels.length,cov,hips:panels.some(p=>p.hip),panels,groups:[...g.values()].sort((x,y)=>x.nums[0]-y.nums[0]),
-    face:true,right,poly:sol.poly,types:fc.edges.map(e=>e.t),exact:sol.exact,err:sol.err,sol};
+    face:true,right,L0,R0,poly:sol.poly,types:fc.edges.map(e=>e.t),exact:sol.exact,err:sol.err,sol,
+    eaveTxt:noOver?fmtIn(E)+' bottom edge (no eave)':ev.length>1?'eave in '+ev.length+' pieces: '+ev.map(e=>fmtIn(e[1]-e[0])).join(' + '):fmtIn(E)+' eave',
+    eaveShort:(noOver?'bottom ':'eave ')+ev.map(e=>fmtIn(e[1]-e[0]).replace(' ','')).join(' + ')};
 }
+const pcs=n=>n+(n===1?' pc':' pcs');
 const cutKind=g=>g.top!=null?(g.top&&g.bot?'cut both ends':g.top?'angle cut top':g.bot?'angle cut bottom':'square'):(g.hip?'hip cut':'square');
 function faceNote(fc,sol){
-  const L=k=>k==='h'?'eave to peak':'edge '+letter(fc,k);
+  const L=k=>k==='h'?'eave to peak':String(k)[0]==='g'?'the gap across the bay or wing':String(k)[0]==='c'?'how far corner '+cornerNo(fc,+String(k).slice(1))+' is up from the eave':'edge '+letter(fc,k);
   if(!sol||sol.state==='draw') return null;
-  if(sol.state==='noeave') return {c:'warn',t:'Mark one edge as the eave. Tap an edge and pick Eave.'};
-  if(sol.state==='need') return {c:'info',t:sol.missing[0]==='eave'?'Measure the eave (edge A) first.':'Now measure eave to peak and the other edges.'};
+  if(sol.state==='noeave') return {c:'warn',t:'Mark the bottom edge as Eave. If this face sits on another roof and has no eave, mark its level bottom edge as Valley or Wall.'};
+  if(sol.state==='need') return {c:'info',t:sol.missing[0]==='eave'?'Measure edge A (the bottom edge) first.':'Now measure eave to peak and the other edges.'};
   if(sol.err>1) return {c:'warn',t:'Your numbers don’t close up: '+L(sol.worst)+' is off by about '+fmtW(Math.round(sol.err))+'. Re-check it before you cut.'};
-  if(!sol.exact) return {c:'info',t:'Part of this shape is still guessed from your drawing. Measure '+sol.missing.slice(0,3).map(L).join(', ')+' to lock it in.'};
+  if(sol.ambig) return {c:'warn',t:'Two different shapes fit these numbers. Measure '+(sol.missing.length&&String(sol.missing[0])[0]==='c'?L(sol.missing[0]):'one more corner')+' so the cut list is right.'};
+  if(!sol.exact){const m=sol.missing,c=m.length&&String(m[0])[0]==='c';
+    if(m.length&&String(m[0])[0]==='g') return {c:'info',t:'Measure the gap across the bay or wing (where the valleys meet the eave line) to lock this face in.'};
+    return {c:'info',t:c?'Every edge is in, but this shape can still flex. Measure '+L(m[0])+' to lock it in.':'Part of this shape is still guessed from your drawing. Measure '+m.slice(0,3).map(L).join(', ')+' to lock it in.'};}
+  if(sol.sens>1){const c=sol.missing.find(m=>String(m)[0]==='c');
+    if(String(sol.touchy)[0]==='c') return {c:'warn',t:'This face is too flat to pin down from edge lengths alone. Measure '+L(c||sol.touchy)+' so the cuts are right.'};
+    return {c:sol.sens>3?'warn':'info',t:'Touchy shape: being ⅛" off on '+L(sol.touchy)+' can move cuts by '+(sol.sens>12?'a foot or more':'about '+fmtW(Math.ceil(sol.sens*4)/4))+'. '+(c?'Measure '+L(c)+' to firm it up.':'Measure carefully and let the angle pieces run long.')};}
   if(sol.check) return {c:'ok',t:'Measurements check out'+(sol.err>0.125?' within '+fmtW(Math.ceil(sol.err*4)/4):'')+'. Cut list is ready.'};
   return {c:'ok',t:'Shape is locked in from your numbers. Cut list is ready.'};
 }
@@ -605,7 +736,7 @@ function orderText(j){
   const L=[(j.name||'Job').toUpperCase()+' — '+(j.type==='siding'?'HARDIE SIDING':(j.mat==='metal'?'METAL ROOF':'SHINGLE ROOF'))+' ORDER'];
   if(j.type==='siding'){const c=sidingCalc(j);for(const r of c.rows)L.push(r.n+': '+r.q+' ('+r.s+')');return L.join('\n');}
   const c=roofCalc(j);
-  L.push(desc(j)); L.push(f(c.sq,1)+' squares ('+c.sub+')');
+  L.push(desc(j)); L.push(f(sqUp(c.sq),1)+' squares ('+c.sub+')');
   if(j.mat==='metal'){const p=PANELS.find(x=>x[0]===j.panel);if(p)L.push('Panel: '+p[1]+', '+p[2]);}
   if(c.lengths){L.push('');L.push('PANEL LENGTHS');for(const x of c.lengths)L.push(x.qty+' @ '+fmtIn(x.len));L.push('');}
   for(const r of c.rows)L.push(r.n+': '+r.q+' ('+r.s+')');
@@ -617,13 +748,13 @@ function cutText(j){
   const L=[(j.name||'Job').toUpperCase()+' — CUT LIST',(j.shape==='faces'?'':num(j.pitch)+'/12 · ')+j.panel.split('|')[0]+'" panels · lengths include '+fmtW(num(j.over))+' past the eave'];
   for(const s of sets){
     if(s.face){
-      L.push('');L.push(s.label.toUpperCase()+(s.sets>1?' (×'+s.sets+')':'')+' — '+fmtIn(s.E)+' eave. Start at the '+(s.right?'right':'left')+' corner of the eave.');
+      L.push('');L.push(s.label.toUpperCase()+(s.sets>1?' (×'+s.sets+')':'')+' — '+s.eaveTxt+'. Start at the '+(s.right?'right':'left')+' end of the '+(s.sol&&s.sol.eaves&&s.sol.eaves.length?'eave':'bottom edge')+'.');
       if(!s.exact||s.err>1) L.push('CHECK THIS FACE ON THE ROOF BEFORE CUTTING.');
-      for(const g of s.groups) L.push(g.nums.length*s.sets+' pcs @ '+fmtIn(g.cut)+' '+cutKind(g)+(g.hip?(g.short>0?', short point '+fmtIn(g.short):', cut to a point'):'')+' ('+grpLabel(g)+')'+(g.rip?', rip to '+fmtW(g.rip)+' wide':'')+(g.past?', past the start corner':''));
+      for(const g of s.groups) L.push(pcs(g.nums.length*s.sets)+' @ '+fmtIn(g.cut)+' '+cutKind(g)+(g.hip?(g.short>0?', short point '+fmtIn(g.short):', cut to a point'):'')+' ('+grpLabel(g)+')'+(g.rip?', rip to '+fmtW(g.rip)+' wide':'')+(g.past?', past the start corner':'')+(g.steep?', steep cut: check on roof':''));
       continue;
     }
     L.push('');L.push(s.label.toUpperCase()+' — '+fmtIn(s.E)+' eave each. Start flush at the left corner.');
-    for(const g of s.groups) L.push(g.nums.length*s.sets+' pcs @ '+fmtIn(g.cut)+(g.hip?' hip cut':' square')+' ('+grpLabel(g)+' each side)'+(g.rip?', rip to '+fmtW(g.rip)+' wide':''));
+    for(const g of s.groups) L.push(pcs(g.nums.length*s.sets)+' @ '+fmtIn(g.cut)+(g.hip?' hip cut':' square')+' ('+grpLabel(g)+' each side)'+(g.rip?', rip to '+fmtW(g.rip)+' wide':''));
   }
   return L.join('\n');
 }
@@ -646,7 +777,7 @@ function parse(){
 function route(){
   const r=parse(); ui.kp=null; ui.pitch=null;
   if(r.v==='new'){
-    const j=newJob(r.kind==='siding'?'siding':'roof',r.kind==='shingle'?'shingle':'metal');
+    const j=newJob(HARDIE&&r.kind==='siding'?'siding':'roof',r.kind==='shingle'?'shingle':'metal');
     D.jobs.push(j); save(); location.replace('#/job/'+j.id+'/'+(j.type==='siding'?'siding':'setup')); return;
   }
   R=r;
@@ -690,7 +821,8 @@ function vHome(){
   return `<div class="scr">
     <div class="hdr"><h1>Jobs</h1></div>
     <a class="newjob bp" href="#/new/roof"><span><b>New metal roof</b><span>Draw it, punch in the numbers</span></span><span class="plus">${I.plus('#0D2B4A')}</span></a>
-    <div class="g2"><a class="tile" href="#/new/siding">${I.siding}<span>Hardie siding</span></a><a class="tile" href="#/new/shingle">${I.roof}<span>Shingle roof</span></a></div>
+    ${HARDIE?`<div class="g2"><a class="tile" href="#/new/siding">${I.siding}<span>Hardie siding</span></a><a class="tile" href="#/new/shingle">${I.roof}<span>Shingle roof</span></a></div>`
+      :`<a class="tile" style="min-height:76px;flex-direction:row;align-items:center;justify-content:flex-start;gap:14px" href="#/new/shingle">${I.roof}<span>Shingle roof</span></a>`}
     ${dropHtml()}
     <div class="lbl">Recent</div>
     <div class="card">${rows||'<div class="empty"><b>No jobs yet.</b><br>Start one above and it shows up here.</div>'}</div>
@@ -792,7 +924,7 @@ function vOrder(j){
   const seg=hasCut(j)?`<div class="seg"><a aria-current="page" href="#/job/${j.id}/order">Order</a><a href="#/job/${j.id}/cut">Cut list</a></div>`:'';
   if(!ok) return `<div class="scr">${top}${seg}<div class="card empty"><b>No measurements yet.</b><br>Put them in and the order fills itself out.</div><a class="btn" href="${edit}">Add the measurements ${I.arrow}</a></div>`;
   const c=sid?sidingCalc(j):roofCalc(j);
-  const big=sid?`<b>${f(c.planks)}</b><span>planks</span>`:`<b>${f(c.sq,1)}</b><span>squares</span>`;
+  const big=sid?`<b>${f(c.planks)}</b><span>planks</span>`:`<b>${f(sqUp(c.sq),1)}</b><span>squares</span>`;
   const list=`<div class="card ol">${c.rows.map(r=>`<div class="r"><span><b>${esc(r.n)}</b><span>${esc(r.s)}</span></span><span class="q">${esc(r.q)}</span></div>`).join('')}</div>`;
   const lens=c.lengths?`<div class="lbl">Panel lengths to order</div><div class="g2 tight">${c.lengths.map(x=>`<div class="lc"><span>${esc(fmtIn(x.len))}</span><b>×${x.qty}</b></div>`).join('')}</div>
     <p class="hint">${j.shape==='hip'?'Hip pieces are '+fmtW(num(D.set.hipExtra))+' over the long point. ':j.shape==='faces'?'Angle-cut pieces are '+fmtW(num(D.set.hipExtra))+' over the long point. ':''}Rounded up to the inch.</p>`:'';
@@ -831,9 +963,9 @@ function vCut(j){
   const done=s.groups.filter(g=>j.done[s.key+':'+g.key]).length;
   const tabs=sets.length>1?`<div class="sides${sets.length>3?' many':''}">${sets.map(x=>`<button data-act="side" data-v="${x.key}" aria-pressed="${x===s}">${x.label}</button>`).join('')}</div>`:'';
   const cells=s.groups.map(g=>{const k=s.key+':'+g.key,d=!!j.done[k];
-    return `<button class="cell${g.hip?'':' full'}" data-act="cut" data-v="${esc(k)}" aria-pressed="${d}"><span class="n">${g.nums.length*s.sets} ${g.nums.length*s.sets===1?'pc':'pcs'} · ${cutKind(g)}</span><span class="len">${esc(fmtIn(g.cut))}</span><span class="ty">${s.face?(g.hip?(g.short>0?'short '+esc(fmtIn(g.short)):'to a point')+' · ':'')+grpLabel(g)+(s.sets>1?' each face':'')+(g.past?' · past the start corner':''):grpLabel(g)+' each side'}${g.rip?' · rip to '+esc(fmtW(g.rip))+' wide':''}</span>${d?`<span class="ck">${I.check}</span>`:''}</button>`;}).join('');
+    return `<button class="cell${g.hip?'':' full'}" data-act="cut" data-v="${esc(k)}" aria-pressed="${d}"><span class="n">${pcs(g.nums.length*s.sets)} · ${cutKind(g)}</span><span class="len">${esc(fmtIn(g.cut))}</span><span class="ty">${s.face?(g.hip?(g.short>0?'short '+esc(fmtIn(g.short)):'to a point')+' · ':'')+grpLabel(g)+(s.sets>1?' each face':'')+(g.past?' · past the start corner':'')+(g.steep?' · steep cut, check on roof':''):grpLabel(g)+' each side'}${g.rip?' · rip to '+esc(fmtW(g.rip))+' wide':''}</span>${d?`<span class="ck">${I.check}</span>`:''}</button>`;}).join('');
   return `<div class="scr">${top}${seg}${tabs}
-    ${s.face&&(!s.exact||s.err>1)?`<a class="fit warn" style="text-decoration:none" href="#/job/${j.id}/face/${s.key}">${esc((faceNote(faceById(j,s.key),s.sol)||{t:'Check this face before cutting.'}).t)}</a>`:''}
+    ${(()=>{if(!s.face)return '';const nt=faceNote(faceById(j,s.key),s.sol);return nt&&nt.c!=='ok'?`<a class="fit ${nt.c}" style="text-decoration:none" href="#/job/${j.id}/face/${s.key}">${esc(nt.t)}</a>`:'';})()}
     <div class="map bp">${s.face?faceMapSvg(s):mapSvg(s)}</div>
     <div class="prog"><b>${done} of ${s.groups.length} cut</b>${done?'<button class="link" data-act="cutReset">Start over</button>':'<span class="hint" style="margin:0">Tap a piece when it’s cut</span>'}</div>
     <div class="g2 tight">${cells}</div>
@@ -860,20 +992,32 @@ function faceDia(j,fc,sol){
   if(n){
     if(fc.closed){
       s+=`<path d="${fc.pts.map((p,i)=>(i?'L':'M')+G(p).join(' ')).join('')}Z" fill="#BFD7F5" fill-opacity=".1"/>`;
-      const cx=fc.pts.reduce((a,p)=>a+G(p)[0],0)/n,cy=fc.pts.reduce((a,p)=>a+G(p)[1],0)/n;
+      const cx=fc.pts.reduce((a,p)=>a+G(p)[0],0)/n,cy=fc.pts.reduce((a,p)=>a+G(p)[1],0)/n,LB=[];
       fc.edges.forEach((e,k)=>{
         const a=G(fc.pts[k]),b=G(fc.pts[(k+1)%n]),on=act==='e:'+fc.id+':'+k;
         s+=`<path d="M${a.join(' ')}L${b.join(' ')}" ${on?'stroke="#FFC93C" stroke-width="7" stroke-linecap="round"':EST[e.t]}/>`;
         let mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,nx=-(b[1]-a[1]),ny=b[0]-a[0];const l=Math.hypot(nx,ny)||1;nx/=l;ny/=l;
         if((mx-cx)*nx+(my-cy)*ny<0){nx=-nx;ny=-ny;}
-        mx=clamp(mx+nx*20,32,318);my=clamp(my+ny*20,20,232);
-        const v=num(e.len);
-        labels+=`<button class="sl s ${on?'on':(v>0?'':'q')}" style="left:${(mx/3.5).toFixed(2)}%;top:${(my/2.5).toFixed(2)}%" data-act="kpOpen" data-v="e:${fc.id}:${k}" aria-label="Edge ${letter(fc,k)}, ${FT[e.t]}">${letter(fc,k)} ${v>0?esc(fmtFt(v)):'?'}</button>`;
+        LB.push({x:mx+nx*18,y:my+ny*18,k,e,on});
       });
       if(sol&&sol.state!=='draw'&&sol.state!=='noeave'){
-        const st=G(fc.pts[fc.start==='right'?sol.ib:sol.ia]);
-        s+=`<circle cx="${st[0]}" cy="${st[1]}" r="8" fill="#FFC93C"/><text x="${st[0]}" y="${st[1]+24}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="12" font-weight="600" fill="#FFC93C">START</text>`;
+        let sv=fc.start==='right'?sol.ib:sol.ia;
+        if(sol.state==='ok') fc.edges.forEach((e,k)=>{if(e.t!=='eave')return;for(const v of [k,(k+1)%n]){const x=sol.poly[v][0],bx=sol.poly[sv][0];if(fc.start==='right'?x>bx:x<bx)sv=v;}});
+        const st=G(fc.pts[sv]);
+        s+=`<circle cx="${st[0]}" cy="${st[1]}" r="8" fill="#FFC93C"/><text x="${clamp(st[0],26,324)}" y="${st[1]+24}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="12" font-weight="600" fill="#FFC93C">START</text>`;
+        LB.push({x:clamp(st[0],26,324),y:st[1]+18,fixed:true});
       }
+      // Nudge labels apart so they don't cover each other, and keep them inside the drawing.
+      for(let it=0;it<250;it++){let moved=false;
+        for(const a of LB){if(a.fixed)continue;a.x=clamp(a.x,50,300);a.y=clamp(a.y,22,228);}
+        for(let i=0;i<LB.length;i++)for(let q=i+1;q<LB.length;q++){const a=LB[i],c=LB[q];if(a.fixed&&c.fixed)continue;const ox=98-Math.abs(a.x-c.x),oy=40-Math.abs(a.y-c.y);
+          if(ox>0&&oy>0){moved=true;const ka=a.fixed?0:c.fixed?1:.5,kc=1-ka;if(ox/98<oy/40){const d=(a.x<c.x?-1:1)*ox;a.x+=d*ka;c.x-=d*kc;}else{const d=(a.y<c.y?-1:1)*oy;a.y+=d*ka;c.y-=d*kc;}}}
+        if(!moved)break;}
+      for(const {x:mx,y:my,k,e,on,fixed} of LB){if(fixed)continue;const v=num(e.len);
+        labels+=`<button class="sl s ${on?'on':(v>0?'':'q')}" style="left:${(clamp(mx,50,300)/3.5).toFixed(2)}%;top:${(clamp(my,22,228)/2.5).toFixed(2)}%" data-act="kpOpen" data-v="e:${fc.id}:${k}" aria-label="Edge ${letter(fc,k)}, ${FT[e.t]}">${letter(fc,k)} ${v>0?esc(fmtFt(v)):'?'}</button>`;}
+      for(const [a,b] of faceGaps(fc)){const p=G(fc.pts[a]),q=G(fc.pts[b]);s+=`<path d="M${p.join(' ')}L${q.join(' ')}" stroke="#FFC93C" stroke-width="2" stroke-dasharray="3 5" stroke-opacity=".8"/>`;}
+      fc.pts.forEach((p,v)=>{const g=G(p);let dx=g[0]-cx,dy=g[1]-cy;const l=Math.hypot(dx,dy)||1;
+        s+=`<text x="${clamp(g[0]+dx/l*14,10,340).toFixed(1)}" y="${clamp(g[1]+dy/l*14+4,12,246).toFixed(1)}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="11" fill="#9FB8D6">${cornerNo(fc,v)}</text>`;});
       const ys=fc.pts.map(p=>p[1]),top=Math.min(...ys);
       fc.pts.forEach((p,i)=>{if(p[1]===top){const g=G(p);s+=`<circle cx="${g[0]}" cy="${g[1]}" r="5" fill="#EAF2FF"/>`;}});
     } else {
@@ -886,7 +1030,7 @@ function faceDia(j,fc,sol){
 function faceMapSvg(s){
   const P=s.poly,E=s.E,xs=P.map(p=>p[0]),ys=P.map(p=>p[1]),x0=Math.min(...xs),y0=Math.min(...ys);
   const w=Math.max(1,Math.max(...xs)-x0),h=Math.max(1,Math.max(...ys)-y0),k=Math.min(330/w,146/h),ox=10+(330-w*k)/2,bot=170;
-  const X=x=>(ox+(x-x0)*k).toFixed(1),Y=y=>(bot-(y-y0)*k).toFixed(1),D=x=>s.right?E-x:x;
+  const X=x=>(ox+(x-x0)*k).toFixed(1),Y=y=>(bot-(y-y0)*k).toFixed(1),D=x=>s.right?s.R0-x:x+s.L0;
   const id='cf'+s.key,shape=P.map((p,i)=>(i?'L':'M')+X(p[0])+' '+Y(p[1])).join('')+'Z';
   let fills='',lines='',nums='';
   const pw=s.cov*k,step=pw>=13?1:Math.ceil(13/pw),fs=Math.min(13,Math.max(9,pw*.62));
@@ -898,7 +1042,7 @@ function faceMapSvg(s){
   }
   let edges='';
   P.forEach((a,i)=>{const b=P[(i+1)%P.length],t=s.types[i];edges+=`<path d="M${X(a[0])} ${Y(a[1])}L${X(b[0])} ${Y(b[1])}" ${t==='eave'?'stroke="#BFD7F5" stroke-width="2.5"':t==='hip'||t==='valley'?'stroke="#FFC93C" stroke-width="3" stroke-linecap="round"':'stroke="#BFD7F5" stroke-width="2.5"'}/>`;});
-  const body=`<defs><clipPath id="${id}"><path d="${shape}"/></clipPath></defs><g clip-path="url(#${id})">${fills}<path d="${lines}" stroke="#BFD7F5" stroke-width="1.25"/></g>${edges}<g font-family="IBM Plex Mono,monospace" font-size="${fs.toFixed(1)}" font-weight="600" fill="#EAF2FF" text-anchor="middle">${nums}</g><text x="175" y="192" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="13" fill="#9FB8D6">eave ${esc(fmtIn(E))} · start at the ${s.right?'right':'left'} corner</text>`;
+  const body=`<defs><clipPath id="${id}"><path d="${shape}"/></clipPath></defs><g clip-path="url(#${id})">${fills}<path d="${lines}" stroke="#BFD7F5" stroke-width="1.25"/></g>${edges}<g font-family="IBM Plex Mono,monospace" font-size="${fs.toFixed(1)}" font-weight="600" fill="#EAF2FF" text-anchor="middle">${nums}</g><text x="175" y="192" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="13" fill="#9FB8D6"${s.eaveShort.length>28?' font-size="11"':''}>${esc(s.eaveShort)} · start ${s.right?'right':'left'} end</text>`;
   return sv(350,200,'0 0 350 200',body,'role="img"').replace('aria-hidden="true"',`aria-label="Panel map: ${s.n} panels on ${esc(s.label||'this face')}"`);
 }
 function vFaces(j){
@@ -928,7 +1072,10 @@ function vFace(j,fc){
     const ei=eaveIdx(fc),order=[...Array(n).keys()].map(i=>(i+Math.max(0,ei))%n);
     const row=(k,tag,label,hint,v)=>`<button class="mrow" data-act="kpOpen" data-v="${k}"><span class="k"><span class="tag">${tag}</span><span><b>${label}</b><i>${hint}</i></span></span>${v>0?`<span class="v">${esc(fmtFt(v))}</span>`:'<span class="v q">Tap to enter</span>'}</button>`;
     const rows=order.map(k=>row('e:'+fc.id+':'+k,letter(fc,k),FT[fc.edges[k].t],fc.edges[k].t==='eave'?'Drip edge to drip edge':'Corner to corner, on the roof',num(fc.edges[k].len))).join('')
-      +row('h:'+fc.id,'↑','Eave to peak','Straight up the slope to the top point',num(fc.h));
+      +row('h:'+fc.id,'↑','Eave to peak','Straight up the slope from the bottom edge to the top point',num(fc.h))
+      +faceGaps(fc).map(([a,b])=>row('g:'+fc.id+':'+a,'↔','Gap: corner '+cornerNo(fc,a)+' to '+cornerNo(fc,b),'Across the bay or wing, along the eave line',num((fc.gaps||{})[a]))).join('')
+      +[...new Set([...Object.keys(fc.vh||{}).filter(v=>num(fc.vh[v])>0).map(Number),...(sol.missing||[]).filter(m=>String(m)[0]==='c').map(m=>+String(m).slice(1))])]
+        .map(v=>row('v:'+fc.id+':'+v,cornerNo(fc,v),'Corner '+cornerNo(fc,v)+' up from eave','Straight up the slope from the eave line',num((fc.vh||{})[v]))).join('');
     let cut='';
     if(sol.state==='ok'&&j.mat==='metal'){const s=Object.assign({key:fc.id,label:fc.name,sets:1},faceCut(fc,sol,+j.panel.split('|')[0],num(j.over)));cut=`<div class="lbl">From your numbers</div><div class="map bp">${faceMapSvg(s)}</div>`;}
     body=`<div class="card">${rows}</div>
@@ -979,11 +1126,15 @@ function vSettings(){
 function kpGet(j,k){
   if(k==='L'||k==='W') return num(j[k]);
   const [t,fid,i]=k.split(':'),fc=faceById(j,fid); if(!fc) return 0;
+  if(t==='v') return num((fc.vh||{})[i]);
+  if(t==='g') return num((fc.gaps||{})[i]);
   return t==='h'?num(fc.h):num((fc.edges[+i]||{}).len);
 }
 function kpSet(j,k,v){
   if(k==='L'||k==='W'){j[k]=v;return;}
   const [t,fid,i]=k.split(':'),fc=faceById(j,fid); if(!fc) return;
+  if(t==='v'){fc.vh=fc.vh||{};fc.vh[i]=v;return;}
+  if(t==='g'){fc.gaps=fc.gaps||{};fc.gaps[i]=v;return;}
   if(t==='h') fc.h=v; else if(fc.edges[+i]) fc.edges[+i].len=v;
 }
 function kpNext(j,k){
@@ -992,6 +1143,9 @@ function kpNext(j,k){
   const [t,fid,i]=k.split(':'),fc=faceById(j,fid); if(!fc) return null;
   const n=fc.edges.length,ei=Math.max(0,eaveIdx(fc)),seq=[...Array(n).keys()].map(x=>'e:'+fid+':'+((x+ei)%n));
   seq.splice(1,0,'h:'+fid);
+  for(const [a] of faceGaps(fc)) seq.push('g:'+fid+':'+a);
+  const so=faceSolve(fc);if(so.state==='ok'&&!so.exact) for(const m of so.missing) if(String(m)[0]==='c') seq.push('v:'+fid+':'+String(m).slice(1));
+  if(!seq.includes(k)) seq.push(k);
   const at=seq.indexOf(k);
   for(let x=1;x<seq.length;x++){const q=seq[(at+x)%seq.length];if(!(kpGet(j,q)>0)) return q;}
   return null;
@@ -1027,6 +1181,8 @@ function sheets(j){
     if(k.k[1]===':'){
       const [t,fid,i]=k.k.split(':'),fc=faceById(j,fid);
       if(fc&&t==='h'){title='Eave to peak';hint='Straight up the slope, eave to the top point';}
+      else if(fc&&t==='g'){title='Gap across the bay or wing';hint='Straight across the eave line, from where one valley meets it to the other';}
+      else if(fc&&t==='v'){title='Corner '+cornerNo(fc,+i)+' up from eave';hint='Straight up the slope, from the eave line to this corner';}
       else if(fc){const e=fc.edges[+i];title='Edge '+letter(fc,+i)+' · '+FT[e.t];hint=e.t==='eave'?'Drip edge to drip edge':'Corner to corner, measured on the roof';
         types=`<div class="types" role="group" aria-label="Edge type">${Object.keys(FT).map(x=>`<button data-act="etype" data-v="${x}" aria-pressed="${e.t===x}">${FT[x]}</button>`).join('')}</div>`;}
     }
@@ -1061,7 +1217,6 @@ document.addEventListener('click',e=>{
     case 'kpOpen': openKp(j,v); break;
     case 'kp': kpKey(v); return;
     case 'etype': {const [,fid,i]=ui.kp.k.split(':'),fc=faceById(j,fid);if(!fc)return;
-      if(v==='eave') fc.edges.forEach(e=>{if(e.t==='eave')e.t='hip';});
       fc.edges[+i].t=v; touch(j); break;}
     case 'grid': {const fc=faceById(j,R.fid); if(!fc||fc.closed) return;
       const rc=t.getBoundingClientRect(),x=(e.clientX-rc.left)/rc.width*350,y=(e.clientY-rc.top)/rc.height*250;
@@ -1072,7 +1227,7 @@ document.addEventListener('click',e=>{
     case 'faceUndo': {const fc=faceById(j,R.fid); if(fc){fc.pts.pop(); touch(j);} break;}
     case 'faceClear': {const fc=faceById(j,R.fid); if(!fc) return;
       if(fc.closed&&fc.edges.some(x=>num(x.len)>0)&&!confirm('Redraw this face? Its edge measurements will be cleared.')) return;
-      fc.pts=[]; fc.closed=false; fc.edges=[]; touch(j); break;}
+      fc.pts=[]; fc.closed=false; fc.edges=[]; fc.vh={}; fc.gaps={}; touch(j); break;}
     case 'faceCount': {const fc=faceById(j,R.fid); if(fc){fc.count=clamp((fc.count||1)+(+v),1,20); touch(j);} break;}
     case 'faceDel': {const fc=faceById(j,R.fid); if(!fc) return; if(!confirm('Delete '+(fc.name||'this face')+'?')) return;
       j.faces=j.faces.filter(x=>x!==fc); touch(j); location.hash='#/job/'+j.id+'/faces'; return;}
@@ -1159,7 +1314,7 @@ function errMsg(code){
 function setImp(msg,cls,busy){IMP.msg=msg;IMP.cls=cls||'';if(busy!=null)IMP.busy=busy;render();}
 function applyImport(d){
   const r=(d&&d.roof)||{},s=(d&&d.siding)||{},pos=v=>v!=null&&isFinite(+v)&&+v>0?Math.round(+v*10)/10:0;
-  const anyRoof=['total_area_sqft','eaves_ft','rakes_ft','ridges_ft','hips_ft','valleys_ft'].some(k=>+r[k]>0),anySide=+s.siding_area_sqft>0;
+  const anyRoof=['total_area_sqft','eaves_ft','rakes_ft','ridges_ft','hips_ft','valleys_ft'].some(k=>+r[k]>0),anySide=HARDIE&&+s.siding_area_sqft>0;
   if(!anyRoof&&!anySide) throw {code:'invalid_json'};
   const src=d.source&&d.source!=='other'?d.source:'Report'; let first=null;
   if(anyRoof){
@@ -1215,7 +1370,7 @@ async function initImport(){
   }catch(e){}
 }
 
-window.JobCalc={faceSolve,faceCut,cutSets,roofCalc};
+window.JobCalc={faceSolve,faceSolve0,faceCut,cutSets,roofCalc,faceGaps};
 route(); initImport();
 })();
 </script>
